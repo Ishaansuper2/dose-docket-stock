@@ -1,4 +1,4 @@
-import type { Course, Medicine } from "./types";
+import type { Course, MedManData, Medicine } from "./types";
 
 export type StockLevel = "danger" | "warning" | "ok";
 export type TimeSlot = "Morning" | "Afternoon" | "Night";
@@ -47,8 +47,12 @@ export function formatExpiry(expiry: string): string {
   return `${MONTHS[Number(m) - 1] ?? ""} ${y}`.trim();
 }
 
+export function pluralUnit(unit: string): string {
+  return unit === "ml" ? unit : `${unit}s`;
+}
+
 export function formatQty(qty: number, unit: string): string {
-  return `${qty} ${unit}${qty === 1 ? "" : "s"}`;
+  return `${qty} ${qty > 0 && qty <= 1 ? unit : pluralUnit(unit)}`;
 }
 
 export function courseLabel(course: Course): string {
@@ -81,4 +85,66 @@ export function todaysDoses(medicines: Medicine[]): TodayDose[] {
     .filter((m) => m.category === "active" && m.status === "active")
     .flatMap((m) => m.times.map((time) => ({ medicine: m, time, key: doseKey(m.id, time) })))
     .sort((a, b) => a.time.localeCompare(b.time));
+}
+
+/** Keeps stock counts free of floating-point noise (0.1 + 0.2). */
+export function roundQty(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+export const MEDICINE_FORMS = [
+  { type: "Tablet", unit: "tab" },
+  { type: "Capsule", unit: "cap" },
+  { type: "Syrup ml", unit: "ml" },
+  { type: "Drops", unit: "drop" },
+] as const;
+
+/** "Pan-D 40mg" -> name "Pan-D", strength "40mg". The strength is a last word that starts with a digit. */
+export function splitNameStrength(text: string): { name: string; strength: string } {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const last = words.at(-1);
+  if (words.length > 1 && last && /^\d/.test(last)) {
+    return { name: words.slice(0, -1).join(" "), strength: last };
+  }
+  return { name: words.join(" "), strength: "" };
+}
+
+function without<T>(record: Record<string, T> | undefined, key: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(record ?? {}).filter(([k]) => k !== key));
+}
+
+function changeStock(medicines: Medicine[], medId: string, delta: number): Medicine[] {
+  return medicines.map((m) => (m.id === medId ? { ...m, stock: Math.max(0, roundQty(m.stock + delta)) } : m));
+}
+
+/** Take: mark the dose taken and deduct the dose from stock, never below 0. Does nothing when out of stock. */
+export function takeDose(data: MedManData, medId: string, time: string, day: string): MedManData {
+  const key = doseKey(medId, time);
+  const med = data.medicines.find((m) => m.id === medId);
+  if (!med || med.stock <= 0 || data.doseLog[day]?.[key]) return data;
+  const used = Math.min(med.stock, med.doseQty);
+  return {
+    medicines: changeStock(data.medicines, medId, -used),
+    doseLog: { ...data.doseLog, [day]: { ...data.doseLog[day], [key]: "taken" } },
+    deducted: { ...data.deducted, [day]: { ...data.deducted[day], [key]: used } },
+  };
+}
+
+/** Skip: mark the dose skipped without touching stock. */
+export function skipDose(data: MedManData, medId: string, time: string, day: string): MedManData {
+  const key = doseKey(medId, time);
+  if (data.doseLog[day]?.[key]) return data;
+  return { ...data, doseLog: { ...data.doseLog, [day]: { ...data.doseLog[day], [key]: "skipped" } } };
+}
+
+/** Undo: back to pending, and put back whatever "Take" deducted. */
+export function undoDose(data: MedManData, medId: string, time: string, day: string): MedManData {
+  const key = doseKey(medId, time);
+  if (!data.doseLog[day]?.[key]) return data;
+  const back = data.deducted[day]?.[key] ?? 0;
+  return {
+    medicines: back > 0 ? changeStock(data.medicines, medId, back) : data.medicines,
+    doseLog: { ...data.doseLog, [day]: without(data.doseLog[day], key) },
+    deducted: { ...data.deducted, [day]: without(data.deducted[day], key) },
+  };
 }

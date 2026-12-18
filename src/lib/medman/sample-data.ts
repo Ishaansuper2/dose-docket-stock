@@ -67,5 +67,6 @@ export function createSampleData(): MedManData {
   return {
     medicines: SAMPLE_MEDICINES.map((m) => ({ ...m, times: [...m.times], course: { ...m.course } })),
     doseLog: {},
+    deducted: {},
   };
 }

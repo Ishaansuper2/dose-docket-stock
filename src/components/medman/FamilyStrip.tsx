@@ -23,7 +23,7 @@ export function FamilyStrip() {
         <ChevronDown className={cn("size-5 transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       {open && (
-        <ul className="flex gap-3 overflow-x-auto px-4 pb-4">
+        <ul className="scrollbar-none flex gap-3 overflow-x-auto px-4 pb-4">
           {FAMILY.map((p) => (
             <li key={p.name} className="flex shrink-0 items-center gap-2.5 rounded-lg bg-secondary px-3 py-2">
               <span className="flex size-10 items-center justify-center rounded-full bg-accent text-base font-bold text-accent-foreground">

@@ -1,36 +1,9 @@
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { courseLabel, formatQty, formatTime } from "@/lib/medman/calc";
 import { useMedStore } from "@/lib/medman/store";
+import { MedicineFormDialog } from "./MedicineFormDialog";
 import { PillBadge } from "./Pill";
-
-function AddMedicineDialog() {
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button className="h-12 w-full text-base font-bold [&_svg]:size-5">
-          <Plus /> Add Medicine
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="w-[calc(100%-2rem)] max-w-[390px] rounded-xl">
-        <DialogHeader>
-          <DialogTitle className="text-xl">Add Medicine</DialogTitle>
-          <DialogDescription className="text-base">
-            The form for adding a medicine is coming in the next step.
-          </DialogDescription>
-        </DialogHeader>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -50,7 +23,11 @@ export function ScheduleTab() {
     <div className="space-y-5">
       <header className="space-y-4">
         <h1 className="text-3xl leading-tight font-bold">My Routines</h1>
-        <AddMedicineDialog />
+        <MedicineFormDialog defaultCategory="active">
+          <Button className="h-12 w-full text-base font-bold [&_svg]:size-5">
+            <Plus /> Add Medicine
+          </Button>
+        </MedicineFormDialog>
       </header>
 
       <div className="space-y-3">
@@ -70,6 +47,13 @@ export function ScheduleTab() {
               <Row label="Food" value={m.food} />
               <Row label="Course" value={courseLabel(m.course)} />
             </dl>
+            <div className="mt-4 grid">
+              <MedicineFormDialog medicine={m} defaultCategory="active">
+                <Button variant="outline" className="h-12 bg-card text-base font-bold [&_svg]:size-5">
+                  <Pencil /> Edit
+                </Button>
+              </MedicineFormDialog>
+            </div>
           </article>
         ))}
       </div>

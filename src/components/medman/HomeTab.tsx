@@ -6,7 +6,7 @@ import { FamilyStrip } from "./FamilyStrip";
 import { SettingsDialog } from "./SettingsDialog";
 
 export function HomeTab() {
-  const { data, setDoseStatus } = useMedStore();
+  const { data, takeDose, skipDose, undoDose } = useMedStore();
   if (!data) return null;
 
   const now = new Date();
@@ -47,8 +47,9 @@ export function HomeTab() {
                 key={dose.key}
                 dose={dose}
                 status={log[dose.key]}
-                onTake={() => setDoseStatus(dose.medicine.id, dose.time, "taken")}
-                onSkip={() => setDoseStatus(dose.medicine.id, dose.time, "skipped")}
+                onTake={() => takeDose(dose.medicine.id, dose.time)}
+                onSkip={() => skipDose(dose.medicine.id, dose.time)}
+                onUndo={() => undoDose(dose.medicine.id, dose.time)}
               />
             ))}
           </section>

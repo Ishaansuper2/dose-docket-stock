@@ -1,4 +1,4 @@
-export type FoodTiming = "Before Food" | "After Food";
+export type FoodTiming = "Before Food" | "After Food" | "Any Time";
 
 export type Course =
   | { kind: "ongoing" }
@@ -29,7 +29,11 @@ export type DoseStatus = "taken" | "skipped";
 /** date (YYYY-MM-DD) -> "<medId>@<HH:mm>" -> status */
 export type DoseLog = Record<string, Record<string, DoseStatus>>;
 
+/** date -> dose key -> amount taken out of stock by "Take", so Undo can put back exactly that */
+export type DeductedLog = Record<string, Record<string, number>>;
+
 export type MedManData = {
   medicines: Medicine[];
   doseLog: DoseLog;
+  deducted: DeductedLog;
 };

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatQty, pluralUnit } from "@/lib/medman/calc";
 import { useMedStore } from "@/lib/medman/store";
 import type { Medicine } from "@/lib/medman/types";
 
@@ -19,7 +20,7 @@ export function RestockDialog({ medicine }: { medicine: Medicine }) {
   const [open, setOpen] = useState(false);
   const [qty, setQty] = useState("10");
   const amount = Number(qty);
-  const valid = Number.isInteger(amount) && amount > 0;
+  const valid = qty.trim() !== "" && Number.isFinite(amount) && amount > 0;
   const inputId = `restock-${medicine.id}`;
 
   return (
@@ -35,7 +36,7 @@ export function RestockDialog({ medicine }: { medicine: Medicine }) {
             Restock {medicine.name} {medicine.strength}
           </DialogTitle>
           <DialogDescription className="text-base">
-            Currently {medicine.stock} {medicine.unit}s in stock.
+            Currently {formatQty(medicine.stock, medicine.unit)} in stock.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -49,14 +50,14 @@ export function RestockDialog({ medicine }: { medicine: Medicine }) {
         >
           <div className="space-y-2">
             <Label htmlFor={inputId} className="text-base">
-              How many {medicine.unit}s to add
+              How many {pluralUnit(medicine.unit)} to add
             </Label>
             <Input
               id={inputId}
               type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
+              inputMode="decimal"
+              min={0}
+              step="any"
               value={qty}
               onChange={(e) => setQty(e.target.value)}
               className="h-12 text-lg md:text-lg"

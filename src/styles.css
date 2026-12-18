@@ -166,3 +166,11 @@
     font-size: 16px;
   }
 }
+
+/* Scrolls and swipes as usual, without drawing a scrollbar. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

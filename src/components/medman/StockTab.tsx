@@ -1,9 +1,12 @@
 import { Link } from "@tanstack/react-router";
+import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { daysLeft, formatExpiry, formatQty, stockLevel, type StockLevel } from "@/lib/medman/calc";
 import { useMedStore } from "@/lib/medman/store";
 import type { Medicine } from "@/lib/medman/types";
 import { cn } from "@/lib/utils";
+import { MedicineFormDialog } from "./MedicineFormDialog";
+import { PillBadge } from "./Pill";
 import { RestockDialog } from "./RestockDialog";
 
 export type StockView = "active" | "cabinet";
@@ -94,12 +97,24 @@ function CabinetCard({ m }: { m: Medicine }) {
   return (
     <article className="rounded-xl border bg-card p-4 shadow-xs" data-testid={`stock-${m.id}`}>
       <CardHead m={m} />
-      <p className="mt-2 text-base text-muted-foreground">Expires {formatExpiry(m.expiry)}</p>
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-base text-muted-foreground">
+        Expires {formatExpiry(m.expiry)}
+        {m.status === "paused" && <PillBadge tone="warning">Paused</PillBadge>}
+      </p>
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <Button className="h-12 text-base font-bold" disabled={m.stock <= 0} onClick={() => takeOne(m.id)}>
+        <Button
+          className="h-12 text-base font-bold"
+          disabled={m.stock <= 0 || m.status === "paused"}
+          onClick={() => takeOne(m.id)}
+        >
           Take 1
         </Button>
         <RestockDialog medicine={m} />
+        <MedicineFormDialog medicine={m} defaultCategory="cabinet">
+          <Button variant="outline" className="col-span-2 h-12 bg-card text-base font-bold [&_svg]:size-5">
+            <Pencil /> Edit
+          </Button>
+        </MedicineFormDialog>
       </div>
     </article>
   );
@@ -112,6 +127,13 @@ export function StockTab({ view }: { view: StockView }) {
     <div className="space-y-5">
       <h1 className="text-3xl leading-tight font-bold">Stock</h1>
       <SegmentedToggle view={view} />
+      {view === "cabinet" && (
+        <MedicineFormDialog defaultCategory="cabinet">
+          <Button className="h-12 w-full text-base font-bold [&_svg]:size-5">
+            <Plus /> Add to Cabinet
+          </Button>
+        </MedicineFormDialog>
+      )}
       {data && (
         <div className="space-y-3">
           {data.medicines

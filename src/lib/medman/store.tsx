@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { doseKey, todayKey } from "./calc";
+import { roundQty, skipDose, takeDose, todayKey, undoDose } from "./calc";
 import { createSampleData } from "./sample-data";
-import type { DoseStatus, MedManData } from "./types";
+import type { MedManData, Medicine } from "./types";
 
 const STORAGE_KEY = "medman:v1";
 
@@ -11,7 +11,7 @@ function load(): MedManData {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<MedManData>;
       if (Array.isArray(parsed.medicines)) {
-        return { medicines: parsed.medicines, doseLog: parsed.doseLog ?? {} };
+        return { medicines: parsed.medicines, doseLog: parsed.doseLog ?? {}, deducted: parsed.deducted ?? {} };
       }
     }
   } catch {
@@ -33,7 +33,13 @@ function save(data: MedManData) {
 type MedStore = {
   /** null until localStorage has been read in the browser */
   data: MedManData | null;
-  setDoseStatus: (medId: string, time: string, status: DoseStatus) => void;
+  takeDose: (medId: string, time: string) => void;
+  skipDose: (medId: string, time: string) => void;
+  undoDose: (medId: string, time: string) => void;
+  /** Adds the medicine, or replaces the one with the same id. */
+  saveMedicine: (medicine: Medicine) => void;
+  deleteMedicine: (medId: string) => void;
+  togglePaused: (medId: string) => void;
   takeOne: (medId: string) => void;
   restock: (medId: string, qty: number) => void;
   resetDemoData: () => void;
@@ -60,28 +66,36 @@ export function MedStoreProvider({ children }: { children: ReactNode }) {
   const store = useMemo<MedStore>(
     () => ({
       data,
-      setDoseStatus: (medId, time, status) =>
-        update((prev) => {
-          const day = todayKey();
-          return {
-            ...prev,
-            doseLog: {
-              ...prev.doseLog,
-              [day]: { ...prev.doseLog[day], [doseKey(medId, time)]: status },
-            },
-          };
-        }),
+      takeDose: (medId, time) => update((prev) => takeDose(prev, medId, time, todayKey())),
+      skipDose: (medId, time) => update((prev) => skipDose(prev, medId, time, todayKey())),
+      undoDose: (medId, time) => update((prev) => undoDose(prev, medId, time, todayKey())),
+      saveMedicine: (medicine) =>
+        update((prev) => ({
+          ...prev,
+          medicines: prev.medicines.some((m) => m.id === medicine.id)
+            ? prev.medicines.map((m) => (m.id === medicine.id ? medicine : m))
+            : [...prev.medicines, medicine],
+        })),
+      deleteMedicine: (medId) =>
+        update((prev) => ({ ...prev, medicines: prev.medicines.filter((m) => m.id !== medId) })),
+      togglePaused: (medId) =>
+        update((prev) => ({
+          ...prev,
+          medicines: prev.medicines.map((m) =>
+            m.id === medId ? { ...m, status: m.status === "active" ? "paused" : "active" } : m,
+          ),
+        })),
       takeOne: (medId) =>
         update((prev) => ({
           ...prev,
           medicines: prev.medicines.map((m) =>
-            m.id === medId ? { ...m, stock: Math.max(0, m.stock - 1) } : m,
+            m.id === medId ? { ...m, stock: Math.max(0, roundQty(m.stock - 1)) } : m,
           ),
         })),
       restock: (medId, qty) =>
         update((prev) => ({
           ...prev,
-          medicines: prev.medicines.map((m) => (m.id === medId ? { ...m, stock: m.stock + qty } : m)),
+          medicines: prev.medicines.map((m) => (m.id === medId ? { ...m, stock: roundQty(m.stock + qty) } : m)),
         })),
       resetDemoData: () => {
         const seed = createSampleData();
