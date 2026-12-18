@@ -22,7 +22,7 @@ export function SettingsDialog() {
           <Settings />
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-[390px] rounded-xl">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-[390px] rounded-xl">
         <DialogHeader>
           <DialogTitle className="text-xl">Settings</DialogTitle>
           <DialogDescription className="text-base">

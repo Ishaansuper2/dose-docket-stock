@@ -20,7 +20,7 @@ function AddMedicineDialog() {
           <Plus /> Add Medicine
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-[390px] rounded-xl">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-[390px] rounded-xl">
         <DialogHeader>
           <DialogTitle className="text-xl">Add Medicine</DialogTitle>
           <DialogDescription className="text-base">

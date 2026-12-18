@@ -29,7 +29,7 @@ export function RestockDialog({ medicine }: { medicine: Medicine }) {
           <Plus /> Restock
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-[390px] rounded-xl">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-[390px] rounded-xl">
         <DialogHeader>
           <DialogTitle className="text-xl">
             Restock {medicine.name} {medicine.strength}
