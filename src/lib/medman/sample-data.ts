@@ -1,0 +1,71 @@
+import type { MedManData, Medicine } from "./types";
+
+export const SAMPLE_MEDICINES: Medicine[] = [
+  {
+    id: "metformin-500",
+    name: "Metformin",
+    strength: "500mg",
+    type: "Tablet",
+    category: "active",
+    status: "active",
+    doseQty: 1,
+    unit: "tab",
+    times: ["08:00", "20:00"],
+    food: "After Food",
+    course: { kind: "ongoing" },
+    stock: 14,
+    expiry: "2027-08",
+  },
+  {
+    id: "telma-40",
+    name: "Telma",
+    strength: "40mg",
+    type: "Tablet",
+    category: "active",
+    status: "active",
+    doseQty: 1,
+    unit: "tab",
+    times: ["08:00"],
+    food: "Before Food",
+    course: { kind: "ongoing" },
+    stock: 2,
+    expiry: "2027-04",
+  },
+  {
+    id: "augmentin-625",
+    name: "Augmentin",
+    strength: "625mg",
+    type: "Tablet",
+    category: "active",
+    status: "active",
+    doseQty: 1,
+    unit: "tab",
+    times: ["09:00", "21:00"],
+    food: "After Food",
+    course: { kind: "fixed", totalDays: 5, daysLeft: 3 },
+    stock: 6,
+    expiry: "2027-01",
+  },
+  {
+    id: "dolo-650",
+    name: "Dolo",
+    strength: "650mg",
+    type: "Tablet",
+    category: "cabinet",
+    status: "active",
+    doseQty: 1,
+    unit: "tab",
+    times: [],
+    food: "After Food",
+    course: { kind: "asNeeded" },
+    stock: 12,
+    expiry: "2027-11",
+  },
+];
+
+export function createSampleData(): MedManData {
+  return {
+    medicines: SAMPLE_MEDICINES.map((m) => ({ ...m, times: [...m.times], course: { ...m.course } })),
+    doseLog: {},
+  };
+}

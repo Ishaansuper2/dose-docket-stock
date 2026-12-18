@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## MedMan
+- All app data lives in browser localStorage through `src/lib/medman/store.tsx`; no sign-in and no backend database (user's constraint for the prototype).
+- Pure rules (stock days, colour levels, time slots) live in `src/lib/medman/calc.ts` with tests in `src/test/`; UI in `src/components/medman/`, one route file per bottom tab.
