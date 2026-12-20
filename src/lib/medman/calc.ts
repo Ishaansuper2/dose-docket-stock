@@ -99,14 +99,69 @@ export const MEDICINE_FORMS = [
   { type: "Drops", unit: "drop" },
 ] as const;
 
-/** "Pan-D 40mg" -> name "Pan-D", strength "40mg". The strength is a last word that starts with a digit. */
+const PLAIN_NUMBER = /^\d+(?:\.\d+)?$/;
+/** Units that may be typed after a space: "Dolo 650 mg". */
+const SPACED_UNITS = new Set(["mg", "mcg", "µg", "μg", "g", "ml", "l", "iu", "%"]);
+
+/**
+ * Splits the single "Name & Strength" box.
+ * "Dolo 650" -> "Dolo" + "650mg" (a bare number gets "mg"),
+ * "Dolo 650 mg" -> "Dolo" + "650mg" (number and unit are joined),
+ * "Dolo 650mg" -> "Dolo" + "650mg" (kept as typed).
+ */
 export function splitNameStrength(text: string): { name: string; strength: string } {
   const words = text.trim().split(/\s+/).filter(Boolean);
   const last = words.at(-1);
+  const prev = words.at(-2);
+  if (words.length > 2 && last && prev && PLAIN_NUMBER.test(prev) && SPACED_UNITS.has(last.toLowerCase())) {
+    return { name: words.slice(0, -2).join(" "), strength: `${prev}${last}` };
+  }
+  if (words.length > 1 && last && PLAIN_NUMBER.test(last)) {
+    return { name: words.slice(0, -1).join(" "), strength: `${last}mg` };
+  }
   if (words.length > 1 && last && /^\d/.test(last)) {
     return { name: words.slice(0, -1).join(" "), strength: last };
   }
   return { name: words.join(" "), strength: "" };
+}
+
+function nameKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function strengthKey(strength: string): string {
+  const s = strength.toLowerCase().replace(/\s+/g, "");
+  return PLAIN_NUMBER.test(s) ? `${s}mg` : s;
+}
+
+/** An existing medicine with the same name, strength, category and expiry: a new entry tops it up instead. */
+export function findDuplicate(
+  medicines: Medicine[],
+  candidate: Pick<Medicine, "name" | "strength" | "category" | "expiry">,
+): Medicine | undefined {
+  return medicines.find(
+    (m) =>
+      nameKey(m.name) === nameKey(candidate.name) &&
+      strengthKey(m.strength) === strengthKey(candidate.strength) &&
+      m.category === candidate.category &&
+      m.expiry === candidate.expiry,
+  );
+}
+
+export type ExpiryStatus = "expired" | "soon" | "ok";
+
+/** How many days ahead counts as "Expiring Soon". */
+export const EXPIRING_SOON_DAYS = 60;
+
+/** A medicine is good until the end of its expiry month ("YYYY-MM"). */
+export function expiryStatus(expiry: string, now: Date = new Date()): ExpiryStatus {
+  const [year, month] = expiry.split("-").map(Number);
+  if (!year || !month) return "ok";
+  const end = new Date(year, month, 1); // first day after the expiry month
+  if (end <= now) return "expired";
+  const limit = new Date(now);
+  limit.setDate(limit.getDate() + EXPIRING_SOON_DAYS);
+  return end <= limit ? "soon" : "ok";
 }
 
 function without<T>(record: Record<string, T> | undefined, key: string): Record<string, T> {

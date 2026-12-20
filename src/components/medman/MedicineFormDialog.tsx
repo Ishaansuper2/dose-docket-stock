@@ -1,12 +1,13 @@
 import { Plus, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { MEDICINE_FORMS, roundQty, splitNameStrength } from "@/lib/medman/calc";
+import { findDuplicate, MEDICINE_FORMS, roundQty, splitNameStrength } from "@/lib/medman/calc";
 import { useMedStore } from "@/lib/medman/store";
 import type { FoodTiming, Medicine } from "@/lib/medman/types";
 import { cn } from "@/lib/utils";
@@ -55,7 +56,7 @@ function MedicineForm({
   defaultCategory: Category;
   onDone: () => void;
 }) {
-  const { saveMedicine, deleteMedicine, togglePaused } = useMedStore();
+  const { data, saveMedicine, deleteMedicine, togglePaused, restock } = useMedStore();
   const thisYear = new Date().getFullYear();
   const [expY = String(thisYear + 1), expM = "01"] = medicine?.expiry.split("-") ?? [];
   const wasActive = medicine?.category === "active";
@@ -98,6 +99,17 @@ function MedicineForm({
   function submit() {
     setTried(true);
     if (problem) return;
+    const expiry = `${year}-${month}`;
+    if (!medicine) {
+      // Same name, strength, category and expiry as an existing card: top that one up instead.
+      const existing = findDuplicate(data?.medicines ?? [], { name, strength, category, expiry });
+      if (existing) {
+        restock(existing.id, roundQty(stockNum));
+        toast.success(`Added to existing ${`${existing.name} ${existing.strength}`.trim()} stock`);
+        onDone();
+        return;
+      }
+    }
     const unit = MEDICINE_FORMS.find((f) => f.type === type)?.unit ?? "tab";
     const previousTotal = medicine?.course.kind === "fixed" ? medicine.course.totalDays : 0;
     saveMedicine({
@@ -109,7 +121,7 @@ function MedicineForm({
       category,
       status: medicine?.status ?? "active",
       stock: roundQty(stockNum),
-      expiry: `${year}-${month}`,
+      expiry,
       food,
       ...(isActive
         ? {
@@ -308,7 +320,7 @@ function MedicineForm({
             <p className={cn(LABEL, "leading-none font-medium")}>Course Duration</p>
             <div className="flex min-h-12 items-center justify-between gap-3 rounded-lg border bg-card px-3">
               <Label htmlFor="med-ongoing" className={LABEL}>
-                Ongoing
+                Ongoing (Daily)
               </Label>
               <Switch id="med-ongoing" checked={ongoing} onCheckedChange={setOngoing} />
             </div>
@@ -372,18 +384,21 @@ function MedicineForm({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 border-t pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-12 bg-card text-base font-bold"
-              onClick={() => {
-                togglePaused(medicine.id);
-                onDone();
-              }}
-            >
-              {medicine.status === "active" ? "Pause" : "Resume"}
-            </Button>
+          <div className={cn("grid gap-3 border-t pt-4", medicine.category === "active" && "grid-cols-2")}>
+            {/* Pause / Resume is for Active Routine items only. */}
+            {medicine.category === "active" && (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-12 bg-card text-base font-bold"
+                onClick={() => {
+                  togglePaused(medicine.id);
+                  onDone();
+                }}
+              >
+                {medicine.status === "active" ? "Pause" : "Resume"}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"

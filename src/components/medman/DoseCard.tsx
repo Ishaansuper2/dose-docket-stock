@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { daysLeft, formatQty, formatTime, stockLevel, type TodayDose } from "@/lib/medman/calc";
 import type { DoseStatus } from "@/lib/medman/types";
 import { PillBadge } from "./Pill";
+import { RestockDialog } from "./RestockDialog";
 
 export function DoseCard({
   dose,
@@ -34,7 +35,14 @@ export function DoseCard({
         <PillBadge tone="primary">{m.food}</PillBadge>
         <span className="text-base">{formatQty(m.doseQty, m.unit)}</span>
         {out ? (
-          <PillBadge tone="danger">Out of Stock — Restock</PillBadge>
+          <RestockDialog medicine={m}>
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center rounded-full bg-destructive px-3 py-1 text-sm font-bold whitespace-nowrap text-destructive-foreground"
+            >
+              Out of Stock — Restock
+            </button>
+          </RestockDialog>
         ) : (
           <PillBadge tone={low ? "danger" : "neutral"}>{formatQty(m.stock, m.unit)} left</PillBadge>
         )}

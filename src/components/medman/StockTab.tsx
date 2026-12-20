@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { daysLeft, formatExpiry, formatQty, stockLevel, type StockLevel } from "@/lib/medman/calc";
+import { daysLeft, expiryStatus, formatExpiry, formatQty, stockLevel, type StockLevel } from "@/lib/medman/calc";
 import { useMedStore } from "@/lib/medman/store";
 import type { Medicine } from "@/lib/medman/types";
 import { cn } from "@/lib/utils";
@@ -66,6 +66,17 @@ function CardHead({ m }: { m: Medicine }) {
   );
 }
 
+function ExpiryLine({ m, className }: { m: Medicine; className?: string }) {
+  const status = expiryStatus(m.expiry);
+  return (
+    <p className={cn("flex flex-wrap items-center gap-2 text-base text-muted-foreground", className)}>
+      Expires {formatExpiry(m.expiry)}
+      {status === "expired" && <PillBadge tone="danger">Expired</PillBadge>}
+      {status === "soon" && <PillBadge tone="warning">Expiring Soon</PillBadge>}
+    </p>
+  );
+}
+
 function ActiveStockCard({ m }: { m: Medicine }) {
   const days = daysLeft(m);
   const level = stockLevel(days);
@@ -84,7 +95,7 @@ function ActiveStockCard({ m }: { m: Medicine }) {
           </div>
         </>
       )}
-      <p className="mt-3 text-base text-muted-foreground">Expires {formatExpiry(m.expiry)}</p>
+      <ExpiryLine m={m} className="mt-3" />
       <div className="mt-4 grid">
         <RestockDialog medicine={m} />
       </div>
@@ -97,14 +108,11 @@ function CabinetCard({ m }: { m: Medicine }) {
   return (
     <article className="rounded-xl border bg-card p-4 shadow-xs" data-testid={`stock-${m.id}`}>
       <CardHead m={m} />
-      <p className="mt-2 flex flex-wrap items-center gap-2 text-base text-muted-foreground">
-        Expires {formatExpiry(m.expiry)}
-        {m.status === "paused" && <PillBadge tone="warning">Paused</PillBadge>}
-      </p>
+      <ExpiryLine m={m} className="mt-2" />
       <div className="mt-4 grid grid-cols-2 gap-3">
         <Button
           className="h-12 text-base font-bold"
-          disabled={m.stock <= 0 || m.status === "paused"}
+          disabled={m.stock <= 0}
           onClick={() => takeOne(m.id)}
         >
           Take 1

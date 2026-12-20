@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { daysLeft, skipDose, slotOf, stockLevel, takeDose, todaysDoses, undoDose } from "@/lib/medman/calc";
+import {
+  daysLeft,
+  expiryStatus,
+  findDuplicate,
+  skipDose,
+  slotOf,
+  splitNameStrength,
+  stockLevel,
+  takeDose,
+  todaysDoses,
+  undoDose,
+} from "@/lib/medman/calc";
 import { createSampleData, SAMPLE_MEDICINES } from "@/lib/medman/sample-data";
 
 const byId = (id: string) => {
@@ -85,5 +96,58 @@ describe("take, skip and undo", () => {
     const tried = takeDose(empty, "telma-40", "08:00", DAY);
     expect(stockOf(tried, "telma-40")).toBe(0);
     expect(tried.doseLog[DAY]?.["telma-40@08:00"]).toBeUndefined();
+  });
+});
+
+describe("name & strength box", () => {
+  it("adds mg to a bare number", () => {
+    expect(splitNameStrength("Dolo 650")).toEqual({ name: "Dolo", strength: "650mg" });
+    expect(splitNameStrength("Telma 40")).toEqual({ name: "Telma", strength: "40mg" });
+  });
+
+  it("joins a number and a unit typed with a space", () => {
+    expect(splitNameStrength("Dolo 650 mg")).toEqual({ name: "Dolo", strength: "650mg" });
+    expect(splitNameStrength("Thyronorm 50 mcg")).toEqual({ name: "Thyronorm", strength: "50mcg" });
+    expect(splitNameStrength("Syrup 100 ml")).toEqual({ name: "Syrup", strength: "100ml" });
+  });
+
+  it("keeps a number+unit typed together", () => {
+    expect(splitNameStrength("Dolo 650mg")).toEqual({ name: "Dolo", strength: "650mg" });
+  });
+});
+
+describe("duplicate merging", () => {
+  const dolo = { category: "cabinet", expiry: "2027-11" } as const;
+
+  it("matches the same name, strength, category and expiry however it was typed", () => {
+    for (const typed of ["Dolo 650", "dolo 650 mg", "DOLO 650mg"]) {
+      expect(findDuplicate(SAMPLE_MEDICINES, { ...splitNameStrength(typed), ...dolo })?.id).toBe("dolo-650");
+    }
+  });
+
+  it("keeps a different expiry, category or strength as a separate card", () => {
+    const parsed = splitNameStrength("Dolo 650");
+    expect(findDuplicate(SAMPLE_MEDICINES, { ...parsed, ...dolo, expiry: "2028-01" })).toBeUndefined();
+    expect(findDuplicate(SAMPLE_MEDICINES, { ...parsed, ...dolo, category: "active" })).toBeUndefined();
+    expect(findDuplicate(SAMPLE_MEDICINES, { ...splitNameStrength("Dolo 500"), ...dolo })).toBeUndefined();
+  });
+});
+
+describe("expiry warnings", () => {
+  const NOW = new Date(2026, 11, 20); // 20 Dec 2026
+
+  it("is Expired when the expiry month is in the past", () => {
+    expect(expiryStatus("2026-11", NOW)).toBe("expired");
+    expect(expiryStatus("2025-12", NOW)).toBe("expired");
+  });
+
+  it("is Expiring Soon within the next 60 days", () => {
+    expect(expiryStatus("2026-12", NOW)).toBe("soon");
+    expect(expiryStatus("2027-01", NOW)).toBe("soon"); // ends 31 Jan, 42 days away
+  });
+
+  it("is fine beyond 60 days", () => {
+    expect(expiryStatus("2027-02", NOW)).toBe("ok"); // ends 28 Feb, 70 days away
+    expect(expiryStatus("2027-11", NOW)).toBe("ok");
   });
 });

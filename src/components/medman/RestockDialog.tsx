@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,7 +15,8 @@ import { formatQty, pluralUnit } from "@/lib/medman/calc";
 import { useMedStore } from "@/lib/medman/store";
 import type { Medicine } from "@/lib/medman/types";
 
-export function RestockDialog({ medicine }: { medicine: Medicine }) {
+/** The "+ Restock" button by default; pass children to open the popup from another button. */
+export function RestockDialog({ medicine, children }: { medicine: Medicine; children?: ReactNode }) {
   const { restock } = useMedStore();
   const [open, setOpen] = useState(false);
   const [qty, setQty] = useState("10");
@@ -26,9 +27,11 @@ export function RestockDialog({ medicine }: { medicine: Medicine }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="h-12 bg-card text-base font-bold [&_svg]:size-5">
-          <Plus /> Restock
-        </Button>
+        {children ?? (
+          <Button variant="outline" className="h-12 bg-card text-base font-bold [&_svg]:size-5">
+            <Plus /> Restock
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="w-[calc(100%-2rem)] max-w-[390px] rounded-xl">
         <DialogHeader>
