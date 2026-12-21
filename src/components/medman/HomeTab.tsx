@@ -3,7 +3,7 @@ import { slotOf, TIME_SLOTS, todayKey, todaysDoses } from "@/lib/medman/calc";
 import { useMedStore } from "@/lib/medman/store";
 import { DoseCard } from "./DoseCard";
 import { FamilyStrip } from "./FamilyStrip";
-import { SettingsDialog } from "./SettingsDialog";
+import { HomeMenu } from "./HomeMenu";
 
 export function HomeTab() {
   const { data, takeDose, skipDose, undoDose } = useMedStore();
@@ -24,7 +24,7 @@ export function HomeTab() {
             {now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
           </p>
         </div>
-        <SettingsDialog />
+        <HomeMenu />
       </header>
 
       <section className="rounded-xl border bg-card p-4" aria-label="Today's progress">

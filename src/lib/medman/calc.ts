@@ -1,4 +1,4 @@
-import type { Course, MedManData, Medicine } from "./types";
+import type { Course, DoseStatus, MedManData, Medicine } from "./types";
 
 export type StockLevel = "danger" | "warning" | "ok";
 export type TimeSlot = "Morning" | "Afternoon" | "Night";
@@ -138,9 +138,12 @@ function strengthKey(strength: string): string {
 export function findDuplicate(
   medicines: Medicine[],
   candidate: Pick<Medicine, "name" | "strength" | "category" | "expiry">,
+  /** The medicine being edited, which must not match itself. */
+  excludeId?: string,
 ): Medicine | undefined {
   return medicines.find(
     (m) =>
+      m.id !== excludeId &&
       nameKey(m.name) === nameKey(candidate.name) &&
       strengthKey(m.strength) === strengthKey(candidate.strength) &&
       m.category === candidate.category &&
@@ -179,6 +182,7 @@ export function takeDose(data: MedManData, medId: string, time: string, day: str
   if (!med || med.stock <= 0 || data.doseLog[day]?.[key]) return data;
   const used = Math.min(med.stock, med.doseQty);
   return {
+    ...data,
     medicines: changeStock(data.medicines, medId, -used),
     doseLog: { ...data.doseLog, [day]: { ...data.doseLog[day], [key]: "taken" } },
     deducted: { ...data.deducted, [day]: { ...data.deducted[day], [key]: used } },
@@ -198,8 +202,58 @@ export function undoDose(data: MedManData, medId: string, time: string, day: str
   if (!data.doseLog[day]?.[key]) return data;
   const back = data.deducted[day]?.[key] ?? 0;
   return {
+    ...data,
     medicines: back > 0 ? changeStock(data.medicines, medId, back) : data.medicines,
     doseLog: { ...data.doseLog, [day]: without(data.doseLog[day], key) },
     deducted: { ...data.deducted, [day]: without(data.deducted[day], key) },
   };
+}
+
+/** Delete a medicine, keeping its name so its past doses still show in Dose History. */
+export function removeMedicine(data: MedManData, medId: string): MedManData {
+  const med = data.medicines.find((m) => m.id === medId);
+  if (!med) return data;
+  return {
+    ...data,
+    medicines: data.medicines.filter((m) => m.id !== medId),
+    doseNames: { ...data.doseNames, [medId]: { name: med.name, strength: med.strength } },
+  };
+}
+
+/** An edited medicine now matches another card: add its stock to that card and delete it. */
+export function mergeMedicine(data: MedManData, fromId: string, intoId: string, qty: number): MedManData {
+  if (fromId === intoId || !data.medicines.some((m) => m.id === intoId)) return data;
+  const removed = removeMedicine(data, fromId);
+  return {
+    ...removed,
+    medicines: removed.medicines.map((m) => (m.id === intoId ? { ...m, stock: roundQty(m.stock + qty) } : m)),
+  };
+}
+
+/** The date key for `days` days before `now`. */
+export function dayKeyAgo(days: number, now: Date = new Date()): string {
+  const d = new Date(now);
+  d.setDate(d.getDate() - days);
+  return todayKey(d);
+}
+
+export type HistoryEntry = { key: string; name: string; strength: string; time: string; status: DoseStatus };
+export type HistoryDay = { label: string; date: string; entries: HistoryEntry[]; taken: number; skipped: number };
+
+const HISTORY_LABELS = ["Yesterday", "2 Days Ago", "3 Days Ago"];
+
+/** What was taken or skipped on each of the past 3 days, newest day first, doses in time order. */
+export function historyDays(data: MedManData, now: Date = new Date()): HistoryDay[] {
+  return HISTORY_LABELS.map((label, i) => {
+    const date = dayKeyAgo(i + 1, now);
+    const entries = Object.entries(data.doseLog[date] ?? {})
+      .flatMap(([key, status]): HistoryEntry[] => {
+        const [medId = "", time = ""] = key.split("@");
+        const med = data.medicines.find((m) => m.id === medId) ?? data.doseNames[medId];
+        return med ? [{ key, name: med.name, strength: med.strength, time, status }] : [];
+      })
+      .sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name));
+    const taken = entries.filter((e) => e.status === "taken").length;
+    return { label, date, entries, taken, skipped: entries.length - taken };
+  });
 }

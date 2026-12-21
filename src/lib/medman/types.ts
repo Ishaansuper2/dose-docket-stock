@@ -36,4 +36,6 @@ export type MedManData = {
   medicines: Medicine[];
   doseLog: DoseLog;
   deducted: DeductedLog;
+  /** Names of deleted medicines (by id), so past doses still show in Dose History. */
+  doseNames: Record<string, { name: string; strength: string }>;
 };

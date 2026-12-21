@@ -3,6 +3,9 @@ import {
   daysLeft,
   expiryStatus,
   findDuplicate,
+  historyDays,
+  mergeMedicine,
+  removeMedicine,
   skipDose,
   slotOf,
   splitNameStrength,
@@ -149,5 +152,55 @@ describe("expiry warnings", () => {
   it("is fine beyond 60 days", () => {
     expect(expiryStatus("2027-02", NOW)).toBe("ok"); // ends 28 Feb, 70 days away
     expect(expiryStatus("2027-11", NOW)).toBe("ok");
+  });
+});
+
+describe("merging duplicates on edit", () => {
+  it("ignores the medicine being edited when looking for a duplicate", () => {
+    const dolo = byId("dolo-650");
+    expect(findDuplicate(SAMPLE_MEDICINES, dolo, "dolo-650")).toBeUndefined();
+    expect(findDuplicate(SAMPLE_MEDICINES, dolo, "telma-40")?.id).toBe("dolo-650");
+  });
+
+  it("adds the edited item's stock to the matching card and deletes the duplicate", () => {
+    const data = createSampleData();
+    data.medicines.push({ ...byId("dolo-650"), id: "dolo-copy", stock: 5 });
+    const merged = mergeMedicine(data, "dolo-copy", "dolo-650", 5);
+    expect(merged.medicines.some((m) => m.id === "dolo-copy")).toBe(false);
+    expect(merged.medicines.find((m) => m.id === "dolo-650")?.stock).toBe(17);
+  });
+});
+
+describe("dose history", () => {
+  const NOW = new Date(2026, 11, 21, 10, 0);
+
+  it("starts with sample history for the past 3 days, grouped and counted per day", () => {
+    const days = historyDays(createSampleData(NOW), NOW);
+    expect(days.map((d) => d.label)).toEqual(["Yesterday", "2 Days Ago", "3 Days Ago"]);
+    expect(days.map((d) => d.date)).toEqual(["2026-12-20", "2026-12-19", "2026-12-18"]);
+    expect(days.map((d) => [d.taken, d.skipped])).toEqual([
+      [4, 1],
+      [4, 1],
+      [3, 0],
+    ]);
+    expect(days[0]?.entries[0]).toMatchObject({ name: "Metformin", strength: "500mg", time: "08:00", status: "taken" });
+  });
+
+  it("shows today's Taken and Skipped actions as Yesterday on the next day", () => {
+    let data = createSampleData(NOW);
+    data = takeDose(data, "metformin-500", "08:00", "2026-12-21");
+    data = skipDose(data, "telma-40", "08:00", "2026-12-21");
+    const tomorrow = new Date(2026, 11, 22, 10, 0);
+    const yesterday = historyDays(data, tomorrow)[0];
+    expect(yesterday?.entries.map((e) => [e.name, e.status])).toEqual([
+      ["Metformin", "taken"],
+      ["Telma", "skipped"],
+    ]);
+    expect([yesterday?.taken, yesterday?.skipped]).toEqual([1, 1]);
+  });
+
+  it("keeps a deleted medicine's past doses in the history", () => {
+    const data = removeMedicine(createSampleData(NOW), "telma-40");
+    expect(historyDays(data, NOW)[0]?.entries.some((e) => e.name === "Telma")).toBe(true);
   });
 });

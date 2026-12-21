@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { roundQty, skipDose, takeDose, todayKey, undoDose } from "./calc";
-import { createSampleData } from "./sample-data";
+import { mergeMedicine, removeMedicine, roundQty, skipDose, takeDose, todayKey, undoDose } from "./calc";
+import { createSampleData, withSampleHistory } from "./sample-data";
 import type { MedManData, Medicine } from "./types";
 
 const STORAGE_KEY = "medman:v1";
@@ -11,7 +11,16 @@ function load(): MedManData {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<MedManData>;
       if (Array.isArray(parsed.medicines)) {
-        return { medicines: parsed.medicines, doseLog: parsed.doseLog ?? {}, deducted: parsed.deducted ?? {} };
+        const data: MedManData = {
+          medicines: parsed.medicines,
+          doseLog: parsed.doseLog ?? {},
+          deducted: parsed.deducted ?? {},
+          doseNames: parsed.doseNames ?? {},
+        };
+        if (parsed.doseNames) return data;
+        const seeded = withSampleHistory(data);
+        save(seeded);
+        return seeded;
       }
     }
   } catch {
@@ -39,6 +48,8 @@ type MedStore = {
   /** Adds the medicine, or replaces the one with the same id. */
   saveMedicine: (medicine: Medicine) => void;
   deleteMedicine: (medId: string) => void;
+  /** Adds `qty` to `intoId`'s stock and deletes `fromId`. */
+  mergeMedicine: (fromId: string, intoId: string, qty: number) => void;
   togglePaused: (medId: string) => void;
   takeOne: (medId: string) => void;
   restock: (medId: string, qty: number) => void;
@@ -76,8 +87,8 @@ export function MedStoreProvider({ children }: { children: ReactNode }) {
             ? prev.medicines.map((m) => (m.id === medicine.id ? medicine : m))
             : [...prev.medicines, medicine],
         })),
-      deleteMedicine: (medId) =>
-        update((prev) => ({ ...prev, medicines: prev.medicines.filter((m) => m.id !== medId) })),
+      deleteMedicine: (medId) => update((prev) => removeMedicine(prev, medId)),
+      mergeMedicine: (fromId, intoId, qty) => update((prev) => mergeMedicine(prev, fromId, intoId, qty)),
       togglePaused: (medId) =>
         update((prev) => ({
           ...prev,

@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { Camera, Plus, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { findDuplicate, MEDICINE_FORMS, roundQty, splitNameStrength } from "@/lib/medman/calc";
+import { findDuplicate, formatExpiry, MEDICINE_FORMS, roundQty, splitNameStrength } from "@/lib/medman/calc";
 import { useMedStore } from "@/lib/medman/store";
 import type { FoodTiming, Medicine } from "@/lib/medman/types";
 import { cn } from "@/lib/utils";
@@ -30,16 +30,44 @@ export function MedicineFormDialog({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [scanNote, setScanNote] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setScanNote(false);
+      }}
+    >
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-[390px] overflow-y-auto rounded-xl">
         <DialogHeader>
           <DialogTitle className="text-xl">{medicine ? "Edit Medicine" : "Add Medicine"}</DialogTitle>
-          <DialogDescription className="text-base">
-            {medicine ? "Change the details, then save." : "Fill in the details, then save."}
-          </DialogDescription>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <DialogDescription className="text-base">
+              {medicine ? "Change the details, then save." : "Fill in the details, then save."}
+            </DialogDescription>
+            {/* Demo only: shows a note, never asks for the camera. */}
+            {!medicine && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="-mr-3 size-11 bg-card [&_svg]:size-5"
+                aria-label="Scan prescription"
+                onClick={() => setScanNote(true)}
+              >
+                <Camera />
+              </Button>
+            )}
+          </div>
         </DialogHeader>
+        {scanNote && (
+          <p role="status" className="rounded-lg bg-accent px-3 py-2.5 text-base text-accent-foreground">
+            Prescription Scanner is in development — soon you'll be able to snap a photo of a prescription to
+            auto-fill your routine.
+          </p>
+        )}
         {/* Mounted only while open, so the fields start fresh from the medicine each time. */}
         <MedicineForm medicine={medicine} defaultCategory={defaultCategory} onDone={() => setOpen(false)} />
       </DialogContent>
@@ -56,7 +84,7 @@ function MedicineForm({
   defaultCategory: Category;
   onDone: () => void;
 }) {
-  const { data, saveMedicine, deleteMedicine, togglePaused, restock } = useMedStore();
+  const { data, saveMedicine, deleteMedicine, mergeMedicine, togglePaused, restock } = useMedStore();
   const thisYear = new Date().getFullYear();
   const [expY = String(thisYear + 1), expM = "01"] = medicine?.expiry.split("-") ?? [];
   const wasActive = medicine?.category === "active";
@@ -100,15 +128,19 @@ function MedicineForm({
     setTried(true);
     if (problem) return;
     const expiry = `${year}-${month}`;
-    if (!medicine) {
-      // Same name, strength, category and expiry as an existing card: top that one up instead.
-      const existing = findDuplicate(data?.medicines ?? [], { name, strength, category, expiry });
-      if (existing) {
+    // Same name, strength, category and expiry as another card: combine with that one instead.
+    const existing = findDuplicate(data?.medicines ?? [], { name, strength, category, expiry }, medicine?.id);
+    if (existing) {
+      const label = `${existing.name} ${existing.strength}`.trim();
+      if (medicine) {
+        mergeMedicine(medicine.id, existing.id, roundQty(stockNum));
+        toast.success(`Merged into existing ${label} (${formatExpiry(existing.expiry)})`);
+      } else {
         restock(existing.id, roundQty(stockNum));
-        toast.success(`Added to existing ${`${existing.name} ${existing.strength}`.trim()} stock`);
-        onDone();
-        return;
+        toast.success(`Added to existing ${label} stock`);
       }
+      onDone();
+      return;
     }
     const unit = MEDICINE_FORMS.find((f) => f.type === type)?.unit ?? "tab";
     const previousTotal = medicine?.course.kind === "fixed" ? medicine.course.totalDays : 0;

@@ -5,6 +5,7 @@ const TONES = {
   neutral: "bg-secondary text-secondary-foreground",
   primary: "bg-accent text-accent-foreground",
   warning: "bg-warning/15 text-warning",
+  success: "bg-success/15 text-success",
   danger: "bg-destructive text-destructive-foreground",
 } as const;
 
