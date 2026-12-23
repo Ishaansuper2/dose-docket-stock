@@ -55,31 +55,33 @@ describe("today's doses", () => {
 
 describe("take, skip and undo", () => {
   const DAY = "2026-12-18";
+  // Anchor sample history before DAY so it never collides with these actions.
+  const sampleData = () => createSampleData(new Date(2026, 11, 18, 10, 0));
   const stockOf = (data: ReturnType<typeof createSampleData>, id: string) =>
     data.medicines.find((m) => m.id === id)?.stock;
 
   it("Take marks the dose taken and deducts the dose amount from stock", () => {
-    const after = takeDose(createSampleData(), "metformin-500", "08:00", DAY);
+    const after = takeDose(sampleData(), "metformin-500", "08:00", DAY);
     expect(after.doseLog[DAY]?.["metformin-500@08:00"]).toBe("taken");
     expect(stockOf(after, "metformin-500")).toBe(13);
     expect(daysLeft(after.medicines.find((m) => m.id === "metformin-500")!)).toBe(6);
   });
 
   it("deducts half doses", () => {
-    const data = createSampleData();
+    const data = sampleData();
     data.medicines = data.medicines.map((m) => (m.id === "telma-40" ? { ...m, doseQty: 0.5 } : m));
     expect(stockOf(takeDose(data, "telma-40", "08:00", DAY), "telma-40")).toBe(1.5);
   });
 
   it("Undo after Take returns the dose to pending and puts the stock back", () => {
-    const start = createSampleData();
+    const start = sampleData();
     const after = undoDose(takeDose(start, "metformin-500", "08:00", DAY), "metformin-500", "08:00", DAY);
     expect(after.doseLog[DAY]?.["metformin-500@08:00"]).toBeUndefined();
     expect(stockOf(after, "metformin-500")).toBe(14);
   });
 
   it("Skip marks the dose skipped without deducting, and Undo leaves stock alone", () => {
-    const skipped = skipDose(createSampleData(), "metformin-500", "08:00", DAY);
+    const skipped = skipDose(sampleData(), "metformin-500", "08:00", DAY);
     expect(skipped.doseLog[DAY]?.["metformin-500@08:00"]).toBe("skipped");
     expect(stockOf(skipped, "metformin-500")).toBe(14);
     const undone = undoDose(skipped, "metformin-500", "08:00", DAY);
@@ -88,13 +90,13 @@ describe("take, skip and undo", () => {
   });
 
   it("never takes stock below 0 and does nothing when out of stock", () => {
-    const data = createSampleData();
+    const data = sampleData();
     data.medicines = data.medicines.map((m) => (m.id === "telma-40" ? { ...m, stock: 0.5 } : m));
     const partial = takeDose(data, "telma-40", "08:00", DAY);
     expect(stockOf(partial, "telma-40")).toBe(0);
     expect(stockOf(undoDose(partial, "telma-40", "08:00", DAY), "telma-40")).toBe(0.5);
 
-    const empty = createSampleData();
+    const empty = sampleData();
     empty.medicines = empty.medicines.map((m) => (m.id === "telma-40" ? { ...m, stock: 0 } : m));
     const tried = takeDose(empty, "telma-40", "08:00", DAY);
     expect(stockOf(tried, "telma-40")).toBe(0);
