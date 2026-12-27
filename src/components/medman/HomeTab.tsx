@@ -1,12 +1,14 @@
+import { useState } from "react";
 import { Progress } from "@/components/ui/progress";
 import { slotOf, TIME_SLOTS, todayKey, todaysDoses } from "@/lib/medman/calc";
 import { useMedStore } from "@/lib/medman/store";
 import { DoseCard } from "./DoseCard";
-import { FamilyStrip } from "./FamilyStrip";
+import { HomeFamilyCard } from "./HomeFamilyCard";
 import { HomeMenu } from "./HomeMenu";
 
 export function HomeTab() {
   const { data, takeDose, skipDose, undoDose } = useMedStore();
+  const [familyOpen, setFamilyOpen] = useState(false);
   if (!data) return null;
 
   const now = new Date();
@@ -24,7 +26,7 @@ export function HomeTab() {
             {now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
           </p>
         </div>
-        <HomeMenu />
+        <HomeMenu familyOpen={familyOpen} onFamilyOpenChange={setFamilyOpen} />
       </header>
 
       <section className="rounded-xl border bg-card p-4" aria-label="Today's progress">
@@ -34,7 +36,7 @@ export function HomeTab() {
         <Progress value={percent} className="mt-3 h-3" />
       </section>
 
-      <FamilyStrip />
+      <HomeFamilyCard onOpenFamily={() => setFamilyOpen(true)} />
 
       {TIME_SLOTS.map((slot) => {
         const inSlot = doses.filter((d) => slotOf(d.time) === slot);

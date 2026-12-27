@@ -13,6 +13,8 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/medman/AppShell";
+import { AuthScreen } from "../components/medman/AuthScreen";
+import { AuthProvider, useAuth } from "../lib/auth-context";
 import { MedStoreProvider } from "../lib/medman/store";
 import { Toaster } from "../components/ui/sonner";
 
@@ -127,18 +129,42 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function AppGate() {
+  const { hydrated, loading, showAuthScreen } = useAuth();
+
+  if (!hydrated || loading) {
+    return (
+      <div className="min-h-screen bg-backdrop">
+        <div className="mx-auto flex min-h-screen w-full max-w-[430px] items-center justify-center bg-background shadow-shell">
+          <p className="text-base font-bold text-muted-foreground">Loading MedMan...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (showAuthScreen) {
+    return <AuthScreen />;
+  }
+
+  return (
+    <AppShell>
+      <Outlet />
+    </AppShell>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <MedStoreProvider>
-        <AppShell>
-          <Outlet />
-        </AppShell>
-        <Toaster position="top-center" />
-      </MedStoreProvider>
+      <AuthProvider>
+        <MedStoreProvider>
+          <AppGate />
+          <Toaster position="top-center" />
+        </MedStoreProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

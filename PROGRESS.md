@@ -1,0 +1,182 @@
+# MedMan Progress Log
+
+## 2026-12-27 — Moved Family Circle to `≡` Menu & Added Horizontal Real Family Strip
+
+### 1. Date & Task
+- **Date:** 2026-12-27
+- **Task:** Left `001_medman_init.sql` and live `002_leave_delete_household.sql` untouched, moved Family Circle out of Settings into its own `≡` menu dialog (`FamilyCircleDialog.tsx`), and replaced the Home vertical family card with a horizontally scrollable strip of real member mini-cards + honest empty member detail sheets (zero mock `Mom`/`Dad` data; `medicines`/`dose_logs` still on `localStorage`).
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Migrations `001` & `002` | Pass | Both already exist and are live on `MediTrack` (`delete_household` & `leave_household` already verified). Left untouched; no new advisor re-run needed. |
+| Bottom Navigation Bar | Pass | Kept strictly at 3 tabs (`Home`, `Schedule`, `Stock`). |
+| `≡` Menu & Dialog Separation | Pass | 3 separate items (`Dose History`, `Family Circle`, `Settings`). All Family Circle controls moved out of `SettingsDialog.tsx` into `FamilyCircleDialog.tsx`. |
+| Mock `Mom`/`Dad` Scan (`src/`) | Pass | `ZERO_MATCHES` for `Mom`, `Dad`, `FamilyStrip`, `Family (Demo)`, and fake family medicines in `src/`. |
+| Typecheck (`npx.cmd tsc --noEmit`) | Pass | Exit code 0. |
+| Tests (`npm.cmd test`) | Pass | 2 test files, 23/23 tests passed. No tests needed updates. |
+| Production Build (`npm.cmd run build`) | Pass | Client, SSR, and Nitro built cleanly (exit code 0; minor non-blocking chunk/plugin warnings). |
+
+### 3. Changes Made
+- `src/components/medman/FamilyCircleDialog.tsx` — Created dedicated dialog for Family Circle: shows a sign-in prompt in Demo Mode / signed-out state, and renders `FamilyCircleSection` when signed in (Create/Join, copyable invite code, role badges, Delete/Leave with confirmation modal, `formatSupabaseError()`).
+- `src/components/medman/HomeMenu.tsx` — **Before:** 2 menu items (`Dose History`, `Settings`). **After:** 3 menu items (`Dose History`, `Family Circle`, `Settings`) with the exact icons/subtexts, each opening its own dialog; supports optional controlled `familyOpen` / `onFamilyOpenChange`.
+- `src/components/medman/SettingsDialog.tsx` — **Before:** Included `FamilyCircleSection`. **After:** Contains only **Account status** (Signed in email vs. Demo Mode + Sign In / Sign Out) and **Local Demo Data** (`Reset Demo Data` with subtitle clarifying it affects only local browser sample data, not Supabase accounts or Family Circles).
+- `src/components/medman/HomeFamilyCard.tsx` — **Before:** Vertical member list card. **After:** Hidden in Demo Mode; single-row clickable strip opening `FamilyCircleDialog` when signed in with no household; collapsible **horizontally scrollable strip of mini-cards** (`scrollbar-none`, avatar initial, display name + `(You)` tag, `"Linked"`, chevron) when linked, where tapping any card opens a member detail dialog with **Today's Status**, **Next 3 Upcoming Doses**, and **Yesterday's Log** showing `"Live dose history and schedule will appear here once medicine syncing is enabled."`.
+- `src/components/medman/HomeTab.tsx` — Wired `familyOpen` state to `<HomeMenu />` and `<HomeFamilyCard onOpenFamily={() => setFamilyOpen(true)} />`.
+- `PROGRESS.md` — Prepended this dated entry at the top.
+
+### 4. Commands & SQL Run
+- No SQL run this round (`001_medman_init.sql` and `002_leave_delete_household.sql` were already applied and verified live on `MediTrack` earlier today).
+- PowerShell `Select-String` scan on `src/`: `ZERO_MATCHES` for mock `Mom`/`Dad` strings.
+- `npx.cmd tsc --noEmit`: exit 0.
+- `npm.cmd test`: 2 passed (23/23 tests).
+- `npm.cmd run build`: exit 0.
+
+### 5. Still Open / Delegated to Team
+- Manually test at `http://localhost:8080/`:
+  - Open `≡` menu and verify **Dose History**, **Family Circle**, and **Settings** open their own clean dialogs (no Family Circle UI left in Settings).
+  - **Demo Mode:** confirm Home shows no Family strip, and **≡ → Family Circle** shows the sign-in prompt with a working Sign In button.
+  - **Signed in, no family:** confirm the single-row strip on Home opens **Family Circle** directly.
+  - **Signed in, linked:** confirm the horizontal mini-card strip scrolls cleanly without crowding today's doses, and tapping a member card opens the 3-section detail sheet with honest empty placeholders.
+- Next step: migrate `medicines` and `dose_logs` from `localStorage` to Supabase once these flows look good.
+
+## 2026-12-27 — Added Delete/Leave Family RPCs & UI + Removed Mock Mom/Dad Data
+
+### 1. Date & Task
+- **Date:** 2026-12-27
+- **Task:** Added `delete_household` & `leave_household` RPCs (`002_leave_delete_household.sql`) on live `MediTrack`, added owner/member Delete & Leave confirmation modals in Settings, clarified Reset Demo Data scope, and completely removed mock `Mom`/`Dad` demo family data from the Home tab (keeping `medicines` and `dose_logs` on `localStorage`).
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Migration `002_leave_delete_household.sql` on `MediTrack` | Pass | Created `delete_household(uuid)` and `leave_household(uuid)` (`SECURITY DEFINER`, `search_path=""`, `anon=false`, `public=false`, `authenticated=true`), ended with `notify pgrst, 'reload schema';`. `001_medman_init.sql` left untouched. |
+| Security & Performance Advisors | Warning | 0 critical/red errors. Security: 2 expected warnings (`authenticated_security_definer_function_executable` now lists 5 intentional functions including `delete_household` & `leave_household`; `auth_leaked_password_protection` Auth toggle). Performance: 0 warnings/errors (`INFO` only: 2 unindexed FKs, 4 unused indexes — `idx_household_members_user_id` is now actively used). |
+| Mock `Mom`/`Dad` Scan (`src/`) | Pass | `FamilyStrip.tsx` deleted; `ZERO_MATCHES` for `Mom`, `Dad`, `FamilyStrip`, `Family (Demo)`, and fake family medicines in `src/`. (`medman-calc.test.ts:115` keeps `"Thyronorm 50 mcg"` solely to test `splitNameStrength`.) |
+| Typecheck (`npx.cmd tsc --noEmit`) | Pass | Exit code 0. |
+| Tests (`npm.cmd test`) | Pass | 2 test files, 23/23 tests passed. No tests needed updates. |
+| Production Build (`npm.cmd run build`) | Pass | Client, SSR, and Nitro built cleanly (exit code 0; minor non-blocking chunk/plugin warnings). |
+
+### 3. Changes Made
+- `supabase/migrations/002_leave_delete_household.sql` — Created new idempotent migration adding `public.delete_household(target_household_id uuid)` and `public.leave_household(target_household_id uuid)` with row locking (`FOR UPDATE`), strict `auth.uid()`/role checks, safe unlinking of `medicines`/`dose_logs`, auto-delete when sole owner leaves, least-privilege grants, and `notify pgrst, 'reload schema';`. Also executed on live `MediTrack` via Supabase MCP.
+- `src/lib/medman/family.ts` — Created shared helper module with `HouseholdRow`, `HouseholdMemberRow`, `LinkedHousehold`, `formatSupabaseError()`, `fetchLinkedHouseholds()`, and SSR-safe `notifyFamilyChanged()` / `subscribeFamilyChanged()`.
+- `src/components/medman/FamilyCircleSection.tsx` — **Before:** No delete/leave controls. **After:** Uses shared helpers from `family.ts`; adds destructive **Delete Family** button (for owners) and **Leave Family** button (for members) with in-app `AlertDialog` confirmation modals, toast feedback, live refresh, and `formatSupabaseError()` error reporting.
+- `src/components/medman/SettingsDialog.tsx` — **Before:** Generic Reset Demo Data subtitle. **After:** Clarifies that **Reset Demo Data** resets only local sample medicines/history in this browser and does not affect Supabase accounts or Family Circles.
+- `src/components/medman/HomeMenu.tsx` — Added optional controlled `settingsOpen` / `onSettingsOpenChange` props so the Home prompt card can open Settings directly.
+- `src/components/medman/HomeFamilyCard.tsx` — Created replacement for `FamilyStrip.tsx`: hidden in Demo Mode, shows real linked `household_members` with role badges and `"Live dose syncing coming soon"` when signed in and linked, or a compact `"No family linked — set up Family Circle in ≡ → Settings"` card with a **Settings** button when signed in with no household.
+- `src/components/medman/HomeTab.tsx` — Replaced `<FamilyStrip />` with `<HomeFamilyCard onOpenSettings={() => setSettingsOpen(true)} />` and wired `settingsOpen` to `<HomeMenu />`.
+- `src/components/medman/FamilyStrip.tsx` — **Deleted** (removed all hardcoded `Mom`/`Dad` mock data, fake logs, and `Family (Demo)` strip).
+- `PROGRESS.md` — Prepended this dated entry at the top.
+
+### 4. Commands & SQL Run
+- Executed `002_leave_delete_household.sql` on live `MediTrack` via Supabase MCP `execute_sql` (succeeded; verified `delete_household` and `leave_household` privileges).
+- `npx.cmd tsc --noEmit`: exit 0.
+- `npm.cmd test`: 2 passed (23/23 tests).
+- `npm.cmd run build`: exit 0.
+- PowerShell `Select-String` scan on `src/`: `ZERO_MATCHES` for mock Mom/Dad strings.
+
+### 5. Still Open / Delegated to Team
+- Manually test at `http://localhost:8080/`:
+  - **Demo Mode:** confirm Home shows no Family strip at all, while sample medicines (Metformin, Telma, Augmentin, Dolo) and 3-day Dose History still work.
+  - **Signed in, no family:** confirm compact prompt card appears on Home and its **Settings** button opens Settings.
+  - **Signed in, owner & member:** test **Create Family**, **Join Family** (2nd account), **Leave Family** (member), sole-owner **Leave Family** block when another member remains, and **Delete Family** (owner) — confirm Home Family card updates live and refreshes cleanly back to Create/Join.
+- Reminder: `supabase/migrations/002_leave_delete_household.sql` was added locally and executed via MCP directly; if syncing schema changes through Lovable later, share this file with Lovable so its migration state stays aligned.
+- Optional: enable **Leaked Password Protection** in Supabase Auth settings.
+- Next phase: migrate `medicines` and `dose_logs` from `localStorage` to Supabase after Delete/Leave Family are confirmed working.
+
+## 2026-12-27 — Applied `001_medman_init.sql`, Profile Backfill & Verified Advisors on `MediTrack`
+
+### 1. Date & Task
+- **Date:** 2026-12-27
+- **Task:** Ran `supabase/migrations/001_medman_init.sql`, the `auth.users -> public.profiles` backfill, and `notify pgrst, 'reload schema';` on live Supabase project `MediTrack` (`eu-west-1` / Ireland), then verified tables, RLS, RPCs, and advisors.
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Run `001_medman_init.sql` via Supabase MCP | Pass | Executed cleanly on `MediTrack` (`eu-west-1`, Postgres 17.12). |
+| `auth.users -> public.profiles` backfill + `NOTIFY` | Pass | 3 existing users backfilled into `public.profiles`; `notify pgrst, 'reload schema';` succeeded. |
+| 5 Tables & RLS Enabled | Pass | `profiles` (3 rows), `households`, `household_members`, `medicines`, `dose_logs` all exist with `rls_enabled = true` and 4 policies each. |
+| RPC Functions & Grants | Pass | `create_household(household_name text)` and `join_household_by_code(code text)` exist (`SECURITY DEFINER`, `search_path=""`, `anon=false`, `public=false`, `authenticated=true`). `is_household_member(hid uuid)` and `handle_new_user()` also verified. |
+| Security Advisor | Warning | 0 critical/red errors. 2 expected/known warnings: `auth_leaked_password_protection` (Auth toggle) and `authenticated_security_definer_function_executable` (3 intentional RPC/RLS-helper functions, already hardened). |
+| Performance Advisor | Pass (Info) | 0 errors/warnings. Only INFO notices: 2 unindexed FKs (`dose_logs.medicine_id`, `households.created_by`) and 5 unused indexes (normal for newly created empty tables). |
+
+### 3. Changes Made
+- Live Supabase database (`MediTrack` / Ireland) — **Before:** `public` schema had 0 tables, 0 functions, 0 policies. **After:** All 5 MedMan tables (RLS enabled, 4 policies each), triggers, helper functions, and both family RPCs are live, with 3 existing users backfilled into `public.profiles`.
+- `PROGRESS.md` — Prepended this dated entry at the top.
+
+### 4. Commands & SQL Run
+- Executed `supabase/migrations/001_medman_init.sql` via Supabase MCP `execute_sql`.
+- Executed backfill & schema reload via Supabase MCP `execute_sql`:
+  ```sql
+  insert into public.profiles (id, display_name)
+  select u.id, nullif(trim(coalesce(u.raw_user_meta_data ->> 'display_name', '')), '')
+  from auth.users as u
+  on conflict (id) do nothing;
+
+  notify pgrst, 'reload schema';
+  ```
+  Result: `backfilled_profiles_count = 3`.
+- Optional future index SQL (no rush while tables are small):
+  ```sql
+  create index if not exists idx_dose_logs_medicine_id on public.dose_logs (medicine_id);
+  create index if not exists idx_households_created_by on public.households (created_by);
+  ```
+
+### 5. Still Open / Delegated to Team
+- Test **Create Family** and **Join Family** live at `http://localhost:8080/` (signed in, `≡` → **Settings** → **Family Circle**), ideally across two accounts.
+- Optional: enable **Leaked Password Protection** in Supabase Dashboard → Authentication → Password settings.
+- Optional: add covering indexes on `dose_logs(medicine_id)` and `households(created_by)` later when traffic grows.
+- Keep `medicines` and `dose_logs` on `localStorage` until **Create Family** and **Join Family** are confirmed working end-to-end.
+
+## 2026-12-23 — Full Automated QA Pass & "Create Family" Diagnosis
+
+### 1. Date & Task
+- **Date:** 2026-12-23
+- **Task:** Full automated QA pass (tests/build, security & git hygiene, `create_household` audit & error-box fix, browser smoke test, and live Supabase inspection) without migrating `medicines` or `dose_logs`.
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Tests (`npm.cmd test`) | Pass | 2 test files, 23/23 tests passed (re-ran after edit). |
+| Typecheck (`npx.cmd tsc --noEmit`) | Pass | Exit code 0 after editing `FamilyCircleSection.tsx`. |
+| Production Build (`npm.cmd run build`) | Pass | Client, SSR, and Nitro built cleanly (exit code 0; minor chunk-size and plugin warnings only). |
+| `.gitignore` & Env File Hygiene | Pass | `.env`, `.env.local`, `.env.production`, and `supabase/functions/.env` are all ignored via `git check-ignore -v`. Only `.env.example` and `.env.local` exist on disk. |
+| Secret Scan & SSR Safety (`src/`) | Pass | No `sb_secret_`, `service_role`, or secret `VITE_` vars found. `window`/`localStorage` are either guarded with `typeof window !== "undefined"` or inside `useEffect`/click handlers. |
+| `001_medman_init.sql` vs Frontend RPC Match | Pass | Parameter names (`household_name`, `code`), return type (`public.households`), `set search_path = ''`, schema qualification (`pg_catalog.random()`), `auth.uid()` checks, and `grant execute` to `authenticated` all match. |
+| Family Circle Error Display Fix | Pass | Fixed plain-object Supabase error handling in `FamilyCircleSection.tsx` so `[CODE] message — hint` is shown instead of generic `"Could not create family."`. |
+| Browser Smoke Test (Demo Mode) | Pass | Home, Schedule, Stock (Active Meds + Home Cabinet), `≡` menu (Dose History & Settings), Mom/Dad detail sheets, and Add Medicine camera message all passed with 0 console errors and 0 failed requests. |
+| Live Supabase Tables & RPCs (`MediTrack`) | Fail | **Root cause:** `public` schema has 0 tables, 0 functions, 0 migrations, and 0 RLS policies. `001_medman_init.sql` was never run on the live database, causing HTTP `404` on `/rest/v1/household_members` and `/rest/v1/rpc/create_household`. |
+| Live Supabase Logs | Fail | Edge logs confirm repeated HTTP `404` errors on `POST /rest/v1/rpc/create_household` (5 calls, latest `2026-12-23T17:23:50Z`) and `GET /rest/v1/household_members`. |
+| Supabase Security & Performance Advisors | Warning | Performance: 0 issues. Security: 1 warning (`auth_leaked_password_protection` disabled in Auth settings). Re-run advisors after creating tables. |
+
+### 3. Changes Made
+- `src/components/medman/FamilyCircleSection.tsx` — **Before:** `catch` blocks used `err instanceof Error`, which failed for Supabase `PostgrestError` plain objects and hid the real error behind `"Could not create family."` / `"Could not join family."` / `"Could not load family details."`. **After:** Added `formatSupabaseError()` to display `[CODE] message — hint` in the alert box with `break-words`.
+- `PROGRESS.md` — Created this progress log at the project root.
+- `supabase/migrations/001_medman_init.sql` — **Not edited** (left untouched per Lovable database rule in `AGENTS.md`).
+- Live Supabase database (`MediTrack`) — **Not modified** (SQL snippet provided for manual run or confirmation).
+
+### 4. Commands & SQL Run
+- `npm.cmd test`: 2 passed (23/23 tests).
+- `npx.cmd tsc --noEmit`: exit 0.
+- `npm.cmd run build`: exit 0 (minor warnings: `vite-tsconfig-paths` native option hint, `index-*.js` > 500 kB, Nitro `inlineDynamicImports` warning).
+- `git status` & `git check-ignore -v` (run via GitHub Desktop's bundled `git.exe`, since `git` is not on default PowerShell `PATH`): confirmed `.env`, `.env.local`, `.env.production`, `supabase/functions/.env` are ignored. Modified/untracked app files are ready for commit when the team chooses.
+- **SQL still to run manually in Supabase SQL Editor (`MediTrack`):**
+  1. Paste and run the entire contents of `supabase/migrations/001_medman_init.sql` (creates all 5 tables with RLS enabled, helper/trigger functions, policies, and RPCs `create_household` & `join_household_by_code`).
+  2. Immediately after, run the idempotent backfill & schema cache reload below (2 users already exist in `auth.users` before the trigger existed):
+     ```sql
+     insert into public.profiles (id, display_name)
+     select
+       u.id,
+       nullif(trim(coalesce(u.raw_user_meta_data ->> 'display_name', '')), '')
+     from auth.users as u
+     on conflict (id) do nothing;
+
+     notify pgrst, 'reload schema';
+     ```
+
+### 5. Still Open / Delegated to Team
+- Run `supabase/migrations/001_medman_init.sql` + the backfill/`NOTIFY` snippet in Supabase SQL Editor (`MediTrack`), then re-test **Create Family** and **Join Family** while signed in (with two accounts if possible).
+- After running the SQL, re-check Supabase **Security Advisor** and **Performance Advisor** to confirm all 5 tables have RLS enabled and no new errors appear.
+- Turn on **Leaked Password Protection** in Supabase Dashboard -> Authentication -> Providers/Password settings (requires checking your plan/Auth settings).
+- Add `git` to Windows `PATH` if teammates want to run `git` commands directly from PowerShell (currently using GitHub Desktop's bundled `git.exe`).
+- Keep `medicines` and `dose_logs` on `localStorage` until **Create Family** and **Join Family** pass end-to-end on live Supabase.
+- Manual UI/mobile checks by the team (Take/Skip/Undo, zero-stock lockout, decimal doses, duplicate batch merge, expiry badges, signed-in Family Circle copy-code button).
