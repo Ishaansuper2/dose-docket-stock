@@ -1,5 +1,43 @@
 # MedMan Progress Log
 
+## 2026-12-27 — Stage 1 Wrap-Up: Hide `(You)` on Home Strip, MedMan Favicon/Meta & Advisor Check
+
+### 1. Date & Task
+- **Date:** 2026-12-27
+- **Task:** Hid the signed-in user from the Home horizontal Family strip (adding a waiting-for-members Invite row and `Family: <name>` subtitle), replaced the Lovable favicon/meta tags with MedMan branding, ran read-only Supabase Security & Performance Advisors, and verified typecheck/tests/build (no DB changes, no `medicines`/`dose_logs` migration).
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Home Family Strip Filter | Pass | Filters out `member.user_id === user.id` on Home; shows `"Family · <name> — Waiting for members to join · Invite"` row when no other members exist; member detail sheet subtitle reads `Family: <name>`. `FamilyCircleDialog` / `FamilyCircleSection` still list all members including `(You)`. |
+| MedMan Favicon & Meta Tags | Pass | Added `public/favicon.svg` (white pill in `#0D9488` teal rounded square), updated `__root.tsx` favicon link, changed `author` to `MedMan`, removed `@Lovable` `twitter:site`, and added MedMan Twitter title/description. Left `src/lib/lovable-error-reporting.ts` intact (actively imported by `__root.tsx` error boundary). |
+| Read-only Supabase Advisors (`MediTrack`) | Warning | 0 red/critical errors. Security: 2 expected warnings (`authenticated_security_definer_function_executable` for 5 intentional RPC/helper functions; `auth_leaked_password_protection` Auth toggle). Performance: 0 warnings/errors (`INFO` only: 2 unindexed FKs, and only 2 unused indexes left — `idx_dose_logs_user_id_date` and `idx_medicines_user_id`). |
+| Typecheck (`npx.cmd tsc --noEmit`) | Pass | Exit code 0. |
+| Tests (`npm.cmd test`) | Pass | 2 test files, 23/23 tests passed. |
+| Production Build (`npm.cmd run build`) | Pass | Client, SSR, and Nitro built cleanly (exit code 0; minor non-blocking chunk/plugin warnings). |
+
+### 3. Changes Made
+- `src/components/medman/HomeFamilyCard.tsx` — **Before:** Showed `(You)` inside the Home horizontal strip and rendered just `<name>` as the member detail subtitle. **After:** Filters out the signed-in user; renders a single-row Invite prompt (`"Family · <name> — Waiting for members to join · Invite"`) when no other members exist; updates member detail sheet subtitle to `Family: <name>`.
+- `public/favicon.svg` — Created new MedMan teal (`#0D9488`) rounded-square SVG favicon with a white capsule.
+- `src/routes/__root.tsx` — **Before:** Referenced `/favicon.ico`, `author: "Lovable"`, `twitter:site: "@Lovable"`. **After:** References `/favicon.svg`, `author: "MedMan"`, and MedMan Twitter summary tags (no Lovable tags).
+- `PROGRESS.md` — Prepended this dated entry at the top.
+- `supabase/migrations/001_medman_init.sql`, `supabase/migrations/002_leave_delete_household.sql`, and live `MediTrack` DB — **Not modified.**
+
+### 4. Commands & SQL Run
+- Read-only Supabase MCP `get_advisors` (`security` and `performance`) on `MediTrack` (`eu-west-1`).
+- No SQL run.
+- `npx.cmd tsc --noEmit`: exit 0.
+- `npm.cmd test`: 2 passed (23/23 tests).
+- `npm.cmd run build`: exit 0.
+
+### 5. Still Open / Delegated to Team
+- Refresh `http://localhost:8080/` and verify:
+  - Browser tab shows the new teal MedMan pill favicon.
+  - Signed-in Home Family strip hides `(You)` (and shows the Invite row when alone in a circle), while `≡ → Family Circle` still lists all members including `(You)` with role badges.
+  - Tapping another member's card shows `Family: <name>`.
+- `src/lib/lovable-error-reporting.ts` is still used by `__root.tsx`'s `ErrorComponent` (harmless no-op outside Lovable preview); left untouched.
+- Ready to begin **Stage 2** (`003_medman_sync_and_realtime.sql` + migrating `medicines`/`dose_logs` to Supabase).
+
 ## 2026-12-27 — Moved Family Circle to `≡` Menu & Added Horizontal Real Family Strip
 
 ### 1. Date & Task

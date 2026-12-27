@@ -26,11 +26,9 @@ function MemberDetailSection({ title }: { title: string }) {
 function MemberMiniCard({
   member,
   householdName,
-  isYou,
 }: {
   member: HouseholdMemberRow;
   householdName: string;
-  isYou: boolean;
 }) {
   const label = member.display_name?.trim() || "Family Member";
 
@@ -40,16 +38,13 @@ function MemberMiniCard({
         <button
           type="button"
           className="flex shrink-0 items-center gap-2.5 rounded-lg bg-secondary py-2 pr-2 pl-3 text-left"
-          aria-label={`${label}${isYou ? " (You)" : ""}: Linked. View details`}
+          aria-label={`${label}: Linked. View details`}
         >
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-base font-bold text-accent-foreground">
             {label.charAt(0).toUpperCase()}
           </span>
           <span className="text-sm leading-tight">
-            <span className="flex items-center gap-1 font-bold text-foreground">
-              <span className="max-w-[110px] truncate">{label}</span>
-              {isYou ? <span className="text-xs font-normal text-muted-foreground">(You)</span> : null}
-            </span>
+            <span className="block max-w-[120px] truncate font-bold text-foreground">{label}</span>
             <span className="block text-muted-foreground">Linked</span>
           </span>
           <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
@@ -59,12 +54,11 @@ function MemberMiniCard({
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center justify-center gap-2 text-xl sm:justify-start">
             <span>{label}</span>
-            {isYou ? <span className="text-sm font-normal text-muted-foreground">(You)</span> : null}
             <PillBadge tone={member.role === "owner" ? "primary" : "neutral"}>
               {member.role === "owner" ? "Owner" : "Member"}
             </PillBadge>
           </DialogTitle>
-          <DialogDescription className="text-sm">{householdName}</DialogDescription>
+          <DialogDescription className="text-sm">Family: {householdName}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <MemberDetailSection title="Today's Status" />
@@ -80,7 +74,8 @@ function MemberMiniCard({
  * Real Family strip shown on Home ONLY when signed in:
  * - Demo Mode / signed out: renders nothing (no mock family data).
  * - Not linked yet: compact single-row strip that opens FamilyCircleDialog.
- * - Linked to a Family Circle: compact, horizontally scrollable mini-cards.
+ * - Linked, no other members yet: compact Invite row that opens FamilyCircleDialog.
+ * - Linked with other members: compact horizontally scrollable mini-cards (excludes signed-in user).
  */
 export function HomeFamilyCard({ onOpenFamily }: { onOpenFamily: () => void }) {
   const { user } = useAuth();
@@ -133,13 +128,36 @@ export function HomeFamilyCard({ onOpenFamily }: { onOpenFamily: () => void }) {
     );
   }
 
-  const allMembers = households.flatMap((household) =>
-    household.members.map((member) => ({
-      member,
-      householdName: household.name,
-    })),
+  const otherMembers = households.flatMap((household) =>
+    household.members
+      .filter((member) => member.user_id !== user.id)
+      .map((member) => ({
+        member,
+        householdName: household.name,
+      })),
   );
   const headingLabel = households.length === 1 ? `Family · ${households[0]!.name}` : "Family";
+
+  if (otherMembers.length === 0) {
+    const waitingLabel = `${headingLabel} — Waiting for members to join`;
+    return (
+      <button
+        type="button"
+        onClick={onOpenFamily}
+        className="flex h-12 w-full items-center justify-between gap-2 rounded-xl border bg-card px-4 text-left transition-colors hover:bg-muted/40"
+        aria-label={`${waitingLabel} · Invite`}
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          <Users className="size-4 shrink-0 text-primary" aria-hidden />
+          <span className="truncate text-sm text-muted-foreground">{waitingLabel}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1 text-sm font-bold text-primary">
+          Invite
+          <ChevronRight className="size-4" aria-hidden />
+        </span>
+      </button>
+    );
+  }
 
   return (
     <section className="rounded-xl border bg-card" aria-label="Family">
@@ -154,13 +172,9 @@ export function HomeFamilyCard({ onOpenFamily }: { onOpenFamily: () => void }) {
       </button>
       {open && (
         <ul className="scrollbar-none flex gap-3 overflow-x-auto px-4 pb-4" aria-label="Linked family members">
-          {allMembers.map(({ member, householdName }) => (
+          {otherMembers.map(({ member, householdName }) => (
             <li key={`${member.household_id}:${member.user_id}`} className="shrink-0">
-              <MemberMiniCard
-                member={member}
-                householdName={householdName}
-                isYou={member.user_id === user.id}
-              />
+              <MemberMiniCard member={member} householdName={householdName} />
             </li>
           ))}
         </ul>
