@@ -1,5 +1,107 @@
 # MedMan Progress Log
 
+## 2026-12-27 — Dose History UI Layout Polish
+
+### 1. Date & Task
+- **Date:** 2026-12-27
+- **Task:** UI-only layout polish to `HistoryDialog.tsx` — consistent 2-line day card headers and softly indented border-left block for dose rows and empty states (no data logic, `calc.ts`, `sync.ts`, or Supabase changes).
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| 2-Line Day Header Alignment | Pass | Line 1 shows bold day label + muted short date; Line 2 shows `X taken · Y skipped` with `whitespace-nowrap` directly underneath for all 3 cards (`Today`, `Yesterday`, `2 Days Ago`). |
+| Indented Dose Rows & Badges | Pass | Wrapped dose rows and empty-state text in `ml-1.5 mt-2.5 border-l-2 border-border/70 pl-3` with subtle `divide-y divide-border/60`. Existing `DoseLogRow` already enforces `min-w-0` left column and `whitespace-nowrap` badge on the right. |
+| Typecheck (`npx.cmd tsc --noEmit`) | Pass | Exit code 0. |
+| Tests (`npm.cmd test`) | Pass | 2 test files, 24/24 tests passed. |
+| Production Build (`npm.cmd run build`) | Pass | Client, SSR, and Nitro built cleanly (exit code 0; minor non-blocking chunk/plugin warnings). |
+
+### 3. Changes Made
+- `src/components/medman/HistoryDialog.tsx` — **Before:** `X taken · Y skipped` floated beside the day label (wrapping inconsistently for `2 Days Ago`) and rows sat flush inside the card. **After:** Predictable 2-line header (`header.space-y-0.5` with `whitespace-nowrap` summary) and indented left-bordered container (`ml-1.5 mt-2.5 border-l-2 border-border/70 pl-3`) for both dose rows and empty-state lines.
+- `PROGRESS.md` — Prepended this dated entry at the top.
+
+### 4. Commands & SQL Run
+- No SQL changes.
+- `npx.cmd tsc --noEmit`: exit 0.
+- `npm.cmd test`: 2 passed (24/24 tests).
+- `npm.cmd run build`: exit 0.
+
+### 5. Still Open / Delegated to Team
+- Refresh `http://localhost:8080/` and visually check **≡ → Dose History** on a narrow phone width to confirm clean 2-line headers and left-border indentation.
+
+## 2026-12-27 — Dose History Updated to Today & Past 2 Days
+
+### 1. Date & Task
+- **Date:** 2026-12-27
+- **Task:** Updated `≡ → Dose History` to show strictly **Today**, **Yesterday**, and **2 Days Ago** (including deleted medicines logged today via snapshot name/strength), updated the Supabase query range to 3 days, updated the menu subtitle to `"Today & past 2 days"`, and added a unit test without breaking existing `historyDays` tests or `HomeFamilyCard`.
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| `recentHistoryDays` & Existing `historyDays` | Pass | Kept `historyDays()` intact for older tests and `HomeFamilyCard`; added `recentHistoryDays()` (`Today`, `Yesterday`, `2 Days Ago`). |
+| `HistoryDialog` & `HomeMenu` UI | Pass | Shows Today first (with `"No doses logged yet today."` when empty), Yesterday, and 2 Days Ago; drops 3 Days Ago; menu subtitle reads `"Today & past 2 days"`. |
+| Supabase Query Range (`sync.ts`) | Pass | Updated `earliestDate` from `dayKeyAgo(3)` to `dayKeyAgo(2)` (strictly 3 `dose_date` values). |
+| Typecheck (`npx.cmd tsc --noEmit`) | Pass | Exit code 0. |
+| Tests (`npm.cmd test`) | Pass | 2 test files, **24/24 tests passed** (23 existing + 1 new test for deleted medicine logged today & 3-days-ago exclusion). |
+| Production Build (`npm.cmd run build`) | Pass | Client, SSR, and Nitro built cleanly (exit code 0; minor non-blocking chunk/plugin warnings). |
+
+### 3. Changes Made
+- `src/lib/medman/calc.ts` — Extracted shared `buildHistoryDay()` helper, kept `historyDays()` unchanged for existing callers/tests, and added `recentHistoryDays()` returning `Today`, `Yesterday`, and `2 Days Ago`.
+- `src/lib/medman/sync.ts` — **Before:** Queried `dose_logs` starting at `dayKeyAgo(3)` (4 dates). **After:** Queries `dayKeyAgo(2)` (strictly `today`, `yesterday`, and `2 days ago`).
+- `src/components/medman/HistoryDialog.tsx` — **Before:** Used `historyDays()` (previous 3 days only). **After:** Uses `recentHistoryDays()`, updates heading/description, and shows `"No doses logged yet today."` when Today has no logs.
+- `src/components/medman/HomeMenu.tsx` — **Before:** `"Past 3 days"`. **After:** `"Today & past 2 days"`.
+- `src/test/medman-calc.test.ts` — Added 1 test verifying a deleted medicine taken today shows under `Today` in `recentHistoryDays()` and logs from 3 days ago are excluded.
+- `src/components/medman/HomeFamilyCard.tsx` and `src/lib/medman/sample-data.ts` — **Unchanged.**
+- `PROGRESS.md` — Prepended this dated entry at the top.
+
+### 4. Commands & SQL Run
+- No SQL changes.
+- `npx.cmd tsc --noEmit`: exit 0.
+- `npm.cmd test`: 2 passed (24/24 tests).
+- `npm.cmd run build`: exit 0.
+
+### 5. Still Open / Delegated to Team
+- Refresh `http://localhost:8080/` and verify `≡ → Dose History` shows **Today**, **Yesterday**, and **2 Days Ago** in both Demo Mode and a signed-in account (including deleting a medicine taken earlier today).
+
+## 2026-12-27 — Stage 2: Live Supabase Sync, Strict Account Isolation & Realtime Family Strip
+
+### 1. Date & Task
+- **Date:** 2026-12-27
+- **Task:** Completed Stage 2 (Phase 2 Step 2): created & applied `003_medman_sync_and_realtime.sql` on live `MediTrack`, wired signed-in medicines, stock, Take/Skip/Undo, 3-day Dose History, and tappable `HomeFamilyCard` member cards/sheets to Supabase Postgres with Realtime sync, while keeping Demo Mode strictly isolated on `localStorage`.
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Migration `003_medman_sync_and_realtime.sql` on `MediTrack` | Pass | Clean RLS policies recreated on `medicines` & `dose_logs`, added `dose_logs(user_id)`, `dose_logs(household_id)`, `dose_logs(medicine_id)`, and `households(created_by)` indexes, enabled `supabase_realtime` on all 4 tables, ended with `notify pgrst, 'reload schema';`. `001` & `002` left untouched. |
+| Security Advisor | Warning | 0 red/critical errors. 2 expected warnings: `authenticated_security_definer_function_executable` (5 intentional RPC/helper functions) and `auth_leaked_password_protection` (Auth toggle). |
+| Performance Advisor | Pass (Info) | **`unindexed_foreign_keys` cleared (0 findings).** 4 `INFO` unused-index notices only (normal for the 4 brand-new indexes). |
+| Secret Scan (`src/`) | Pass | `ZERO_SECRETS` (no `sb_secret_`, `service_role`, or server secrets in client code). |
+| Typecheck (`npx.cmd tsc --noEmit`) | Pass | Exit code 0. |
+| Tests (`npm.cmd test`) | Pass | 2 test files, 23/23 tests passed (no tests needed updates). |
+| Production Build (`npm.cmd run build`) | Pass | Client, SSR, and Nitro built cleanly (exit code 0; minor non-blocking chunk/plugin warnings). |
+
+### 3. Changes Made
+- `supabase/migrations/003_medman_sync_and_realtime.sql` — Created and executed on live `MediTrack`: idempotent RLS policies, missing FK covering indexes, `supabase_realtime` publication membership for `medicines`, `dose_logs`, `household_members`, and `households`, plus `notify pgrst, 'reload schema';`.
+- `src/lib/medman/sync.ts` — Created Supabase data adapter mapping camelCase ↔ snake_case, handling deleted-medicine snapshots (`deleted-<logId>` in `doseNames`), `backfillHouseholdId()`, `fetchUserSyncSnapshot()`, CRUD/Take/Skip/Undo/Restock/TakeOne helpers, `seedSampleMedicinesForUser()`, `memberStatusSummary()`, and `memberUpcomingDoses()`.
+- `src/lib/medman/store.tsx` — **Before:** Single `localStorage` store for all users. **After:** Strict Demo Mode (`localStorage` only) vs. Signed-In Mode (Supabase Postgres only), instant in-memory wipe on sign-out or `user.id` switch, double-tap guards on Take/Skip/Undo, rollback on failed Take stock update, `formatSupabaseError()` reporting, `backfillHouseholdId` on load, Realtime `postgres_changes` channel (4 tables, debounced re-fetch without trusting filtered `DELETE` payloads), and `focus`/`visibilitychange` refetch with full cleanup.
+- `src/components/medman/FamilyCircleSection.tsx` — Calls `backfillHouseholdId()` right after `create_household` / `join_household_by_code` succeeds so existing rows are linked immediately.
+- `src/components/medman/HomeFamilyCard.tsx` — **Before:** Static `"Linked"` and placeholder empty detail sheet. **After:** Reads live `memberSnapshots` from `useMedStore()`, displays real concise statuses (`"2/3 taken"`, `"Next: 8:00 AM"`, `"No meds yet"`, green check when all taken), and populates **Today's Status**, **Next 3 Upcoming Doses**, and **Yesterday's Log** with real Supabase rows (keeps `(You)` excluded, Waiting/Invite row, and `Family: <name>` subtitle).
+- `src/components/medman/SettingsDialog.tsx` — Shows **Reset Demo Data** only in Demo Mode; when signed in, shows **Add Sample Medicines (To My Account)** (inserts the 4 starter meds strictly into that user's Supabase rows, skipping safely if they already have medicines).
+- `src/components/medman/HomeTab.tsx`, `ScheduleTab.tsx`, `StockTab.tsx` — Added cloud loading states, real error banners (with Retry on Home), and friendly empty states with **+ Add Medicine** for brand-new accounts.
+- `PROGRESS.md` — Prepended this dated entry at the top.
+
+### 4. Commands & SQL Run
+- Executed `003_medman_sync_and_realtime.sql` on live `MediTrack` via Supabase MCP `execute_sql`; verified all 4 tables in `supabase_realtime` publication.
+- Re-ran Supabase MCP `get_advisors` (`security` and `performance`).
+- PowerShell secret scan on `src/`: `ZERO_SECRETS`.
+- `npx.cmd tsc --noEmit`: exit 0.
+- `npm.cmd test`: 2 passed (23/23 tests).
+- `npm.cmd run build`: exit 0.
+
+### 5. Still Open / Delegated to Team
+- Run manual two-account live test at `http://localhost:8080/` (using two browsers or normal + incognito window):
+  - Demo Mode isolation, Account A vs. Account B isolation, Add Sample Medicines, Add/Edit/Duplicate-Merge/Pause/Delete, Restock, Cabinet Take 1, Take/Skip/Undo, 3-day Dose History (including deleted medicine snapshot), and live Realtime Family syncing (join, dose logged, leave, delete).
+- Optional: enable **Leaked Password Protection** in Supabase Auth settings.
+
 ## 2026-12-27 — Stage 1 Wrap-Up: Hide `(You)` on Home Strip, MedMan Favicon/Meta & Advisor Check
 
 ### 1. Date & Task

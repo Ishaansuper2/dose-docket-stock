@@ -1,24 +1,20 @@
-import { ChevronDown, ChevronRight, Users } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Check, ChevronDown, ChevronRight, Clock, Users } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth-context";
-import {
-  fetchLinkedHouseholds,
-  subscribeFamilyChanged,
-  type HouseholdMemberRow,
-  type LinkedHousehold,
-} from "@/lib/medman/family";
-import { supabase } from "@/lib/supabase";
+import { formatQty, formatTime, historyDays, todayKey, todaysDoses } from "@/lib/medman/calc";
+import type { HouseholdMemberRow } from "@/lib/medman/family";
+import { useMedStore } from "@/lib/medman/store";
+import { memberStatusSummary, memberUpcomingDoses, type MemberSyncSnapshot } from "@/lib/medman/sync";
 import { cn } from "@/lib/utils";
+import { DoseLogRow } from "./DoseLogRow";
 import { PillBadge } from "./Pill";
 
-const EMPTY_MESSAGE = "Live dose history and schedule will appear here once medicine syncing is enabled.";
-
-function MemberDetailSection({ title }: { title: string }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl border bg-card px-4 py-3" aria-label={title}>
+    <section className="rounded-xl border bg-card px-4 pt-3 pb-2" aria-label={title}>
       <h3 className="text-base font-bold text-foreground">{title}</h3>
-      <p className="mt-1.5 text-sm text-muted-foreground">{EMPTY_MESSAGE}</p>
+      {children}
     </section>
   );
 }
@@ -26,11 +22,21 @@ function MemberDetailSection({ title }: { title: string }) {
 function MemberMiniCard({
   member,
   householdName,
+  snapshot,
 }: {
   member: HouseholdMemberRow;
   householdName: string;
+  snapshot: MemberSyncSnapshot | undefined;
 }) {
   const label = member.display_name?.trim() || "Family Member";
+  const now = new Date();
+  const status = memberStatusSummary(snapshot, now);
+
+  const todayStr = todayKey(now);
+  const todayScheduled = snapshot ? todaysDoses(snapshot.medicines) : [];
+  const todayLog = snapshot?.data.doseLog[todayStr] ?? {};
+  const upcoming = memberUpcomingDoses(snapshot, now);
+  const yesterday = snapshot ? historyDays(snapshot.data, now)[0] : undefined;
 
   return (
     <Dialog>
@@ -38,14 +44,17 @@ function MemberMiniCard({
         <button
           type="button"
           className="flex shrink-0 items-center gap-2.5 rounded-lg bg-secondary py-2 pr-2 pl-3 text-left"
-          aria-label={`${label}: Linked. View details`}
+          aria-label={`${label}: ${status.text}. View details`}
         >
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-base font-bold text-accent-foreground">
             {label.charAt(0).toUpperCase()}
           </span>
           <span className="text-sm leading-tight">
             <span className="block max-w-[120px] truncate font-bold text-foreground">{label}</span>
-            <span className="block text-muted-foreground">Linked</span>
+            <span className="flex items-center gap-1 text-muted-foreground">
+              <span className="whitespace-nowrap">{status.text}</span>
+              {status.allDone ? <Check className="size-4 shrink-0 text-success" aria-hidden /> : null}
+            </span>
           </span>
           <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
         </button>
@@ -61,9 +70,88 @@ function MemberMiniCard({
           <DialogDescription className="text-sm">Family: {householdName}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <MemberDetailSection title="Today's Status" />
-          <MemberDetailSection title="Next 3 Upcoming Doses" />
-          <MemberDetailSection title="Yesterday's Log" />
+          <Section title="Today's Status">
+            {todayScheduled.length > 0 ? (
+              <ul className="mt-1 divide-y">
+                {todayScheduled.map((d) => {
+                  const logged = todayLog[d.key];
+                  if (logged) {
+                    return (
+                      <DoseLogRow
+                        key={d.key}
+                        name={d.medicine.name}
+                        strength={d.medicine.strength}
+                        time={formatTime(d.time)}
+                        status={logged}
+                      />
+                    );
+                  }
+                  return (
+                    <li
+                      key={d.key}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-base leading-tight font-bold">
+                          {d.medicine.name}{" "}
+                          <span className="font-normal text-muted-foreground">{d.medicine.strength}</span>
+                        </span>
+                        <span className="mt-0.5 block text-sm text-muted-foreground">{formatTime(d.time)}</span>
+                      </span>
+                      <PillBadge tone="warning">
+                        <Clock className="size-3.5" aria-hidden /> Pending
+                      </PillBadge>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="py-2 text-sm text-muted-foreground">No doses scheduled today.</p>
+            )}
+          </Section>
+
+          <Section title="Next 3 Upcoming Doses">
+            {upcoming.length > 0 ? (
+              <ul className="mt-1 divide-y">
+                {upcoming.map((d) => (
+                  <li
+                    key={d.key}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-base leading-tight font-bold">
+                        {d.name} <span className="font-normal text-muted-foreground">{d.strength}</span>
+                      </span>
+                      <span className="mt-0.5 block text-sm text-muted-foreground">
+                        {d.whenLabel} · {formatQty(d.doseQty, d.unit)}
+                      </span>
+                    </span>
+                    <PillBadge tone="primary">{d.food}</PillBadge>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-2 text-sm text-muted-foreground">No upcoming doses scheduled.</p>
+            )}
+          </Section>
+
+          <Section title="Yesterday's Log">
+            {yesterday && yesterday.entries.length > 0 ? (
+              <ul className="mt-1 divide-y">
+                {yesterday.entries.map((e) => (
+                  <DoseLogRow
+                    key={e.key}
+                    name={e.name}
+                    strength={e.strength}
+                    time={formatTime(e.time)}
+                    status={e.status}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <p className="py-2 text-sm text-muted-foreground">No doses recorded yesterday.</p>
+            )}
+          </Section>
         </div>
       </DialogContent>
     </Dialog>
@@ -75,39 +163,16 @@ function MemberMiniCard({
  * - Demo Mode / signed out: renders nothing (no mock family data).
  * - Not linked yet: compact single-row strip that opens FamilyCircleDialog.
  * - Linked, no other members yet: compact Invite row that opens FamilyCircleDialog.
- * - Linked with other members: compact horizontally scrollable mini-cards (excludes signed-in user).
+ * - Linked with other members: compact horizontally scrollable mini-cards (excludes signed-in user)
+ *   showing live Supabase dose status and real 3-section member detail sheets.
  */
 export function HomeFamilyCard({ onOpenFamily }: { onOpenFamily: () => void }) {
   const { user } = useAuth();
-  const [households, setHouseholds] = useState<LinkedHousehold[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const { isCloud, syncLoading, households, memberSnapshots } = useMedStore();
   const [open, setOpen] = useState(true);
 
-  const load = useCallback(async () => {
-    if (!user || !supabase) {
-      setHouseholds([]);
-      setLoaded(false);
-      return;
-    }
-
-    try {
-      const linked = await fetchLinkedHouseholds(supabase, user.id);
-      setHouseholds(linked);
-    } catch {
-      setHouseholds([]);
-    } finally {
-      setLoaded(true);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    void load();
-    return subscribeFamilyChanged(() => {
-      void load();
-    });
-  }, [load]);
-
-  if (!user || !supabase || !loaded) return null;
+  if (!user || !isCloud) return null;
+  if (syncLoading && households.length === 0) return null;
 
   if (households.length === 0) {
     return (
@@ -174,7 +239,11 @@ export function HomeFamilyCard({ onOpenFamily }: { onOpenFamily: () => void }) {
         <ul className="scrollbar-none flex gap-3 overflow-x-auto px-4 pb-4" aria-label="Linked family members">
           {otherMembers.map(({ member, householdName }) => (
             <li key={`${member.household_id}:${member.user_id}`} className="shrink-0">
-              <MemberMiniCard member={member} householdName={householdName} />
+              <MemberMiniCard
+                member={member}
+                householdName={householdName}
+                snapshot={memberSnapshots[member.user_id]}
+              />
             </li>
           ))}
         </ul>

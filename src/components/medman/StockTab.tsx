@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Pencil, Plus } from "lucide-react";
+import { Loader2, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { daysLeft, expiryStatus, formatExpiry, formatQty, stockLevel, type StockLevel } from "@/lib/medman/calc";
 import { useMedStore } from "@/lib/medman/store";
@@ -129,7 +129,8 @@ function CabinetCard({ m }: { m: Medicine }) {
 }
 
 export function StockTab({ view }: { view: StockView }) {
-  const { data } = useMedStore();
+  const { data, isCloud, syncLoading, syncError } = useMedStore();
+  const items = data ? data.medicines.filter((m) => m.category === view) : [];
 
   return (
     <div className="space-y-5">
@@ -142,13 +143,31 @@ export function StockTab({ view }: { view: StockView }) {
           </Button>
         </MedicineFormDialog>
       )}
-      {data && (
-        <div className="space-y-3">
-          {data.medicines
-            .filter((m) => m.category === view)
-            .map((m) => (view === "active" ? <ActiveStockCard key={m.id} m={m} /> : <CabinetCard key={m.id} m={m} />))}
-        </div>
+
+      {isCloud && syncError && (
+        <p role="alert" className="break-words rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+          {syncError}
+        </p>
       )}
+
+      {isCloud && syncLoading && !data ? (
+        <section className="flex items-center justify-center gap-2 rounded-xl border bg-card p-8 text-base text-muted-foreground">
+          <Loader2 className="size-5 animate-spin text-primary" aria-hidden />
+          <span>Loading stock...</span>
+        </section>
+      ) : data && items.length === 0 ? (
+        <section className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
+          {view === "active"
+            ? "No active medicine stock yet. Add a routine in Schedule or Home."
+            : "Your Home Cabinet is empty. Tap Add to Cabinet to track as-needed medicines."}
+        </section>
+      ) : data ? (
+        <div className="space-y-3">
+          {items.map((m) =>
+            view === "active" ? <ActiveStockCard key={m.id} m={m} /> : <CabinetCard key={m.id} m={m} />,
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

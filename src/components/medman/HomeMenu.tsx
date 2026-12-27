@@ -41,7 +41,7 @@ export function HomeMenu({ familyOpen, onFamilyOpenChange }: HomeMenuProps = {})
             <History className="text-primary" aria-hidden />
             <span>
               <span className="block text-base font-bold text-foreground">Dose History</span>
-              <span className="block text-sm text-muted-foreground">Past 3 days</span>
+              <span className="block text-sm text-muted-foreground">Today &amp; past 2 days</span>
             </span>
           </DropdownMenuItem>
           <DropdownMenuSeparator className="m-0" />

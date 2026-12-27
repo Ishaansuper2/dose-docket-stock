@@ -241,19 +241,26 @@ export type HistoryEntry = { key: string; name: string; strength: string; time: 
 export type HistoryDay = { label: string; date: string; entries: HistoryEntry[]; taken: number; skipped: number };
 
 const HISTORY_LABELS = ["Yesterday", "2 Days Ago", "3 Days Ago"];
+const RECENT_HISTORY_LABELS = ["Today", "Yesterday", "2 Days Ago"];
 
-/** What was taken or skipped on each of the past 3 days, newest day first, doses in time order. */
+function buildHistoryDay(data: MedManData, label: string, date: string): HistoryDay {
+  const entries = Object.entries(data.doseLog[date] ?? {})
+    .flatMap(([key, status]): HistoryEntry[] => {
+      const [medId = "", time = ""] = key.split("@");
+      const med = data.medicines.find((m) => m.id === medId) ?? data.doseNames[medId];
+      return med ? [{ key, name: med.name, strength: med.strength, time, status }] : [];
+    })
+    .sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name));
+  const taken = entries.filter((e) => e.status === "taken").length;
+  return { label, date, entries, taken, skipped: entries.length - taken };
+}
+
+/** What was taken or skipped on each of the past 3 previous days (excluding today), newest day first. */
 export function historyDays(data: MedManData, now: Date = new Date()): HistoryDay[] {
-  return HISTORY_LABELS.map((label, i) => {
-    const date = dayKeyAgo(i + 1, now);
-    const entries = Object.entries(data.doseLog[date] ?? {})
-      .flatMap(([key, status]): HistoryEntry[] => {
-        const [medId = "", time = ""] = key.split("@");
-        const med = data.medicines.find((m) => m.id === medId) ?? data.doseNames[medId];
-        return med ? [{ key, name: med.name, strength: med.strength, time, status }] : [];
-      })
-      .sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name));
-    const taken = entries.filter((e) => e.status === "taken").length;
-    return { label, date, entries, taken, skipped: entries.length - taken };
-  });
+  return HISTORY_LABELS.map((label, i) => buildHistoryDay(data, label, dayKeyAgo(i + 1, now)));
+}
+
+/** What was taken or skipped for Today, Yesterday, and 2 Days Ago (strictly 3 days), newest first. */
+export function recentHistoryDays(data: MedManData, now: Date = new Date()): HistoryDay[] {
+  return RECENT_HISTORY_LABELS.map((label, i) => buildHistoryDay(data, label, dayKeyAgo(i, now)));
 }

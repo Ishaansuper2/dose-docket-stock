@@ -21,6 +21,7 @@ import {
   notifyFamilyChanged,
   type LinkedHousehold,
 } from "@/lib/medman/family";
+import { backfillHouseholdId } from "@/lib/medman/sync";
 import { supabase } from "@/lib/supabase";
 
 type PendingAction =
@@ -81,10 +82,18 @@ export function FamilyCircleSection() {
     setError(null);
 
     try {
-      const { error: rpcError } = await supabase.rpc("create_household", {
+      const { data: created, error: rpcError } = await supabase.rpc("create_household", {
         household_name: trimmed,
       });
       if (rpcError) throw rpcError;
+
+      const createdId =
+        created && typeof created === "object" && "id" in created && typeof created.id === "string"
+          ? created.id
+          : null;
+      if (createdId && user) {
+        await backfillHouseholdId(supabase, user.id, createdId);
+      }
 
       setFamilyName("");
       toast.success("Family Circle created!");
@@ -111,10 +120,18 @@ export function FamilyCircleSection() {
     setError(null);
 
     try {
-      const { error: rpcError } = await supabase.rpc("join_household_by_code", {
+      const { data: joined, error: rpcError } = await supabase.rpc("join_household_by_code", {
         code: cleanCode,
       });
       if (rpcError) throw rpcError;
+
+      const joinedId =
+        joined && typeof joined === "object" && "id" in joined && typeof joined.id === "string"
+          ? joined.id
+          : null;
+      if (joinedId && user) {
+        await backfillHouseholdId(supabase, user.id, joinedId);
+      }
 
       setInviteCode("");
       toast.success("Joined Family Circle!");

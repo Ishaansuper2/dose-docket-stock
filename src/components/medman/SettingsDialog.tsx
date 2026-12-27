@@ -1,12 +1,36 @@
-import { LogIn, LogOut, UserCircle2 } from "lucide-react";
+import { Loader2, LogIn, LogOut, Sparkles, UserCircle2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth-context";
 import { useMedStore } from "@/lib/medman/store";
 
 export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { resetDemoData } = useMedStore();
+  const { data, isCloud, resetDemoData, addSampleMedicinesToAccount } = useMedStore();
   const { user, displayName, openSignIn, signOut } = useAuth();
+  const [seeding, setSeeding] = useState(false);
+
+  const hasCloudMeds = Boolean(isCloud && data && data.medicines.length > 0);
+
+  const handleAddSampleMeds = async () => {
+    setSeeding(true);
+    try {
+      const result = await addSampleMedicinesToAccount();
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      if (result.skipped) {
+        toast.info("Your account already has medicines — sample medicines were skipped.");
+        return;
+      }
+      toast.success(`Added ${result.added} sample medicines to your account.`);
+      onOpenChange(false);
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -14,7 +38,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
         <DialogHeader>
           <DialogTitle className="text-xl">Settings</DialogTitle>
           <DialogDescription className="text-sm">
-            Manage your account or reset local demo data.
+            {user ? "Manage your account or add sample medicines." : "Manage your account or reset local demo data."}
           </DialogDescription>
         </DialogHeader>
 
@@ -68,22 +92,43 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
           )}
         </section>
 
-        <section className="space-y-2 border-t pt-4" aria-label="Demo data">
-          <p className="text-sm font-bold text-foreground">Local Demo Data</p>
-          <p className="text-xs text-muted-foreground">
-            Reset Demo Data resets only local sample medicines and history in this browser. It does not affect Supabase accounts or Family Circles.
-          </p>
-          <Button
-            variant="destructive"
-            className="h-11 w-full text-sm font-bold"
-            onClick={() => {
-              resetDemoData();
-              onOpenChange(false);
-            }}
-          >
-            Reset Demo Data
-          </Button>
-        </section>
+        {user ? (
+          <section className="space-y-2 border-t pt-4" aria-label="Sample medicines">
+            <p className="text-sm font-bold text-foreground">Sample Medicines</p>
+            <p className="text-xs text-muted-foreground">
+              {hasCloudMeds
+                ? "Your account already has medicines, so sample data will not overwrite or duplicate them."
+                : "Insert the 4 starter medicines (Metformin, Telma, Augmentin, Dolo) into your account to test syncing."}
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              className="h-11 w-full gap-2 text-sm font-bold"
+              disabled={seeding || hasCloudMeds}
+              onClick={() => void handleAddSampleMeds()}
+            >
+              {seeding ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
+              Add Sample Medicines (To My Account)
+            </Button>
+          </section>
+        ) : (
+          <section className="space-y-2 border-t pt-4" aria-label="Demo data">
+            <p className="text-sm font-bold text-foreground">Local Demo Data</p>
+            <p className="text-xs text-muted-foreground">
+              Reset Demo Data resets only local sample medicines and history in this browser. It does not affect Supabase accounts or Family Circles.
+            </p>
+            <Button
+              variant="destructive"
+              className="h-11 w-full text-sm font-bold"
+              onClick={() => {
+                resetDemoData();
+                onOpenChange(false);
+              }}
+            >
+              Reset Demo Data
+            </Button>
+          </section>
+        )}
       </DialogContent>
     </Dialog>
   );

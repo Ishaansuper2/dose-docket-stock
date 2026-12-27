@@ -5,6 +5,7 @@ import {
   findDuplicate,
   historyDays,
   mergeMedicine,
+  recentHistoryDays,
   removeMedicine,
   skipDose,
   slotOf,
@@ -204,5 +205,17 @@ describe("dose history", () => {
   it("keeps a deleted medicine's past doses in the history", () => {
     const data = removeMedicine(createSampleData(NOW), "telma-40");
     expect(historyDays(data, NOW)[0]?.entries.some((e) => e.name === "Telma")).toBe(true);
+  });
+
+  it("shows a deleted medicine logged today in recentHistoryDays and excludes 3 days ago", () => {
+    let data = createSampleData(NOW);
+    data = takeDose(data, "telma-40", "08:00", "2026-12-21");
+    data = removeMedicine(data, "telma-40");
+
+    const recent = recentHistoryDays(data, NOW);
+    expect(recent.map((d) => d.label)).toEqual(["Today", "Yesterday", "2 Days Ago"]);
+    expect(recent.map((d) => d.date)).toEqual(["2026-12-21", "2026-12-20", "2026-12-19"]);
+    expect(recent[0]?.entries.some((e) => e.name === "Telma" && e.status === "taken")).toBe(true);
+    expect(recent.some((d) => d.date === "2026-12-18")).toBe(false);
   });
 });
