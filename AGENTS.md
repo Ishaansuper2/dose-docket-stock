@@ -1,6 +1,7 @@
 # MedMan Project Context (Read First)
 - **Team:** 4 college freshers with no coding background building on Windows PowerShell (always use `npm.cmd`, not `npm`). Explain any manual steps in plain English.
 - **Stack:** TanStack Start + Vite + React (`src/routes/`, `src/components/medman/`, `src/lib/medman/`), running locally on `http://localhost:8080/`.
+- **Production (Vercel):** Live at `https://meditrack-sable.vercel.app` (Vercel project `godidt/meditrack`, Hobby plan); `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are configured in Vercel Environment Variables (no secret key).
 - **Product Vision:** 3-phase healthcare logistics platform — Phase 1: personal/family reminders + stock keeper (built in localStorage first); Phase 2: local pharmacy refills; Phase 3: hospital adherence loop.
 - **Current Prototype (Phase 1 complete in UI):**
   - 3 bottom tabs only: `Home`, `Schedule`, `Stock` (`Active Meds` + `Home Cabinet`).

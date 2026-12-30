@@ -1,5 +1,34 @@
 # MedMan Progress Log
 
+## 2026-12-31 — Live Vercel Launch & Auth URL Configuration
+
+### 1. Date & Task
+- **Date:** 2026-12-31
+- **Task:** Recorded live Vercel launch (`https://meditrack-sable.vercel.app`), verified git status and leftover favicon assets, and documented production details in `AGENTS.md` (docs-only update; no app code, SQL, or `.env.local` changes).
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Live Vercel Deployment | Pass | Live at `https://meditrack-sable.vercel.app` (Vercel project `godidt/meditrack`, Hobby plan), wired to `MediTrack - asiaDB` (`vqpmxrixtupfvyhntzag`, `ap-south-1`). |
+| Vercel Env Vars & Redeploy | Pass | `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` added in Vercel Environment Variables (no secret key) and redeployed. |
+| Supabase Auth URL Configuration | Pass | Site URL set to `https://meditrack-sable.vercel.app`; Redirect URLs set to `http://localhost:8080/**` and `https://meditrack-sable.vercel.app/**`. |
+| Git Status & `.env.local` Hygiene | Pass | `main` is clean and up to date with `origin/main` (latest commit `c014004`). `.env.local` is not tracked and is ignored by `.gitignore`. |
+| Leftover Lovable Icon Check | Warning | `src/routes/__root.tsx` uses `/favicon.svg` and MedMan OG/Twitter tags (no `og:image`, `twitter:site`, or `apple-touch-icon`). However, `public/favicon.ico` (20,373 bytes) is still sitting on disk. |
+
+### 3. Changes Made
+- `AGENTS.md` — Added a single line noting the live Vercel URL (`https://meditrack-sable.vercel.app`), Vercel project (`godidt/meditrack`, Hobby plan), and Vercel env vars (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, no secret key).
+- `PROGRESS.md` — Prepended this dated entry at the top.
+- `src/lib/medman/`, `supabase/migrations/`, `public/`, and `.env.local` — **Unchanged.**
+
+### 4. Commands & SQL Run
+- `git status`, `git log -n 5 --oneline`, `git ls-files .env.local`, and `git check-ignore -v .env.local` (via GitHub Desktop's bundled `git.exe`).
+- Inspected `public/`, `index.html` (not present), and `src/routes/__root.tsx` meta/icon tags.
+- No SQL run; no code changed.
+
+### 5. Still Open / Delegated to Team
+- Commit and push the docs-only updates (`AGENTS.md`, `PROGRESS.md`) to GitHub `main` when ready.
+- Optional: remove the unused leftover `public/favicon.ico` (20,373 bytes) in a future cleanup commit so browsers requesting `/favicon.ico` directly don't get the old icon instead of `public/favicon.svg`.
+
 ## 2026-12-30 — Fixed Family Member Detail Sheet Time Boundary (`Pending` vs. `Upcoming`)
 
 ### 1. Date & Task
