@@ -5,7 +5,8 @@
 - **Current Prototype (Phase 1 complete in UI):**
   - 3 bottom tabs only: `Home`, `Schedule`, `Stock` (`Active Meds` + `Home Cabinet`).
   - Features built: Take/Skip/Undo with live auto-deduct, zero-stock lockout, decimal doses, single-box Name+Strength auto-`mg` parsing, duplicate batch merging (same name/strength/category/expiry) on add & edit, expiry badges, `≡` Home menu (3-day Dose History + Settings/Reset Demo Data), clickable mock Mom/Dad detail sheets, dummy prescription camera button.
-- **Backend Plan (Supabase — project hosted in `MediTrack`):**
+- **Backend (Supabase — active project `MediTrack - asiaDB`, ref `vqpmxrixtupfvyhntzag`, region `ap-south-1` / Mumbai):**
+  - **Do NOT target the old Ireland `MediTrack` project (`knxgyrqnaeogthfbfotx`, `eu-west-1`).** Always use **`MediTrack - asiaDB`** (`vqpmxrixtupfvyhntzag`, `ap-south-1`).
   - Only use `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`) in browser code. Keep any `sb_secret_` / `service_role` keys completely out of client code, `VITE_` vars, and Git.
   - Keep Row Level Security (RLS) enabled on every table. Harden `SECURITY DEFINER` functions with `SET search_path = ''`, schema-qualified names, explicit `auth.uid()` checks, and `REVOKE EXECUTE ... FROM PUBLIC, anon`.
   - Keep a "Continue in Demo Mode" path using the existing `localStorage` store for presentations.

@@ -425,6 +425,85 @@ export async function seedSampleMedicinesForUser(
   return { added: payloads.length, skipped: false };
 }
 
+function timeToMinutes(time: string): number {
+  const [hStr = "0", mStr = "0"] = time.split(":");
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+  return h * 60 + m;
+}
+
+function nowToMinutes(now: Date): number {
+  return now.getHours() * 60 + now.getMinutes();
+}
+
+export type MemberTodayStatusItem = {
+  key: string;
+  name: string;
+  strength: string;
+  time: string;
+  status: DoseStatus | "pending";
+};
+
+/**
+ * Today's Status doses for a linked family member:
+ * - Logged today (taken / skipped): always included.
+ * - Unlogged today AND passed by at least 1 full minute (nowMinutes > scheduledMinutes): included as "pending".
+ * - Unlogged today AND still due now or later (nowMinutes <= scheduledMinutes): excluded (belongs in Upcoming).
+ */
+export function memberTodayStatusDoses(
+  snapshot: MemberSyncSnapshot | undefined,
+  now: Date = new Date(),
+): MemberTodayStatusItem[] {
+  if (!snapshot) return [];
+  const today = todayKey(now);
+  const log = snapshot.data.doseLog[today] ?? {};
+  const nowMinutes = nowToMinutes(now);
+  const seenKeys = new Set<string>();
+  const items: MemberTodayStatusItem[] = [];
+
+  for (const d of todaysDoses(snapshot.medicines)) {
+    const logged = log[d.key];
+    if (logged) {
+      seenKeys.add(d.key);
+      items.push({
+        key: d.key,
+        name: d.medicine.name,
+        strength: d.medicine.strength,
+        time: d.time,
+        status: logged,
+      });
+    } else if (nowMinutes > timeToMinutes(d.time)) {
+      seenKeys.add(d.key);
+      items.push({
+        key: d.key,
+        name: d.medicine.name,
+        strength: d.medicine.strength,
+        time: d.time,
+        status: "pending",
+      });
+    }
+  }
+
+  // Also preserve any doses logged today for medicines that were later deleted/paused.
+  for (const [key, status] of Object.entries(log)) {
+    if (seenKeys.has(key)) continue;
+    const [medId = "", time = ""] = key.split("@");
+    const med =
+      snapshot.medicines.find((m) => m.id === medId) ?? snapshot.data.doseNames[medId];
+    if (!med) continue;
+    items.push({
+      key,
+      name: med.name,
+      strength: med.strength,
+      time,
+      status,
+    });
+  }
+
+  return items.sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name));
+}
+
 /**
  * Concise real status line for a linked member's Home mini-card.
  */
@@ -450,9 +529,12 @@ export function memberStatusSummary(
     return { text: `${takenCount}/${doses.length} taken`, allDone: true };
   }
 
-  const nextPending = doses.find((d) => !log[d.key]);
-  if (takenCount === 0 && loggedCount === 0 && nextPending) {
-    return { text: `Next: ${formatTime(nextPending.time)}`, allDone: false };
+  const nowMinutes = nowToMinutes(now);
+  const hasOverdue = doses.some((d) => !log[d.key] && nowMinutes > timeToMinutes(d.time));
+  const nextUpcoming = doses.find((d) => !log[d.key] && nowMinutes <= timeToMinutes(d.time));
+
+  if (takenCount === 0 && loggedCount === 0 && !hasOverdue && nextUpcoming) {
+    return { text: `Next: ${formatTime(nextUpcoming.time)}`, allDone: false };
   }
 
   return { text: `${takenCount}/${doses.length} taken`, allDone: false };
@@ -468,7 +550,11 @@ export type MemberUpcomingDose = {
   food: FoodTiming;
 };
 
-/** Up to 3 real upcoming doses (unlogged today, then tomorrow). */
+/**
+ * Up to 3 real upcoming doses:
+ * - Unlogged doses today where nowMinutes <= scheduledMinutes (due now or later today).
+ * - Followed by tomorrow's scheduled doses to fill up to 3.
+ */
 export function memberUpcomingDoses(
   snapshot: MemberSyncSnapshot | undefined,
   now: Date = new Date(),
@@ -479,8 +565,9 @@ export function memberUpcomingDoses(
 
   const today = todayKey(now);
   const log = snapshot.data.doseLog[today] ?? {};
-  const pendingToday: MemberUpcomingDose[] = doses
-    .filter((d) => !log[d.key])
+  const nowMinutes = nowToMinutes(now);
+  const dueLaterToday: MemberUpcomingDose[] = doses
+    .filter((d) => !log[d.key] && nowMinutes <= timeToMinutes(d.time))
     .map((d) => ({
       key: `today-${d.key}`,
       name: d.medicine.name,
@@ -491,8 +578,8 @@ export function memberUpcomingDoses(
       food: d.medicine.food,
     }));
 
-  if (pendingToday.length >= 3) {
-    return pendingToday.slice(0, 3);
+  if (dueLaterToday.length >= 3) {
+    return dueLaterToday.slice(0, 3);
   }
 
   const tomorrow: MemberUpcomingDose[] = doses.map((d) => ({
@@ -505,5 +592,5 @@ export function memberUpcomingDoses(
     food: d.medicine.food,
   }));
 
-  return [...pendingToday, ...tomorrow].slice(0, 3);
+  return [...dueLaterToday, ...tomorrow].slice(0, 3);
 }

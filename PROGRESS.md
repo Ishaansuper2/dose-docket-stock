@@ -1,5 +1,94 @@
 # MedMan Progress Log
 
+## 2026-12-30 — Fixed Family Member Detail Sheet Time Boundary (`Pending` vs. `Upcoming`)
+
+### 1. Date & Task
+- **Date:** 2026-12-30
+- **Task:** Fixed duplicate appearance of future unlogged doses inside the Family Member Detail Sheet (`HomeFamilyCard.tsx` + `sync.ts`) using a strict minute-boundary split, refreshed `now` every 30s and on dialog open, added 4 boundary unit tests, and left the user's own Home tab and SQL migrations untouched.
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Strict Minute Boundary (`11:00 PM` dose) | Pass | `10:59 PM` → Upcoming only; `11:00 PM` → Upcoming only; `11:01 PM` → Today's Status (`Pending`) only; `taken` at `10:14 PM` → Today's Status (`Taken`) only. |
+| Empty Today's Status & Mini-Card Summary | Pass | Shows `"No completed or overdue doses yet today."` when doses remain later today; mini-card shows `"Next: 11:00 PM"` when nothing is logged/overdue, and switches to `"0/1 taken"` once overdue. |
+| Typecheck (`npx.cmd tsc --noEmit`) | Pass | Exit code 0. |
+| Tests (`npm.cmd test`) | Pass | 3 test files, **28/28 tests passed** (24 existing + 4 new boundary tests). |
+| Production Build (`npm.cmd run build`) | Pass | Client, SSR, and Nitro built cleanly (exit code 0; minor non-blocking chunk/plugin warnings). |
+
+### 3. Changes Made
+- `src/lib/medman/sync.ts` — Added `timeToMinutes()`, `nowToMinutes()`, and `memberTodayStatusDoses()` (strictly logged doses + unlogged doses with `nowMinutes > scheduledMinutes`, plus deleted/paused logged snapshots); updated `memberUpcomingDoses()` to only include today's unlogged doses with `nowMinutes <= scheduledMinutes` (then tomorrow); updated `memberStatusSummary()` so overdue unlogged doses are not labeled `"Next: ..."`.
+- `src/components/medman/HomeFamilyCard.tsx` — **Before:** Listed all of today's unlogged doses as `Pending` in Today's Status *and* in Upcoming. **After:** Uses `memberTodayStatusDoses()` and `memberUpcomingDoses()`, shows `"No completed or overdue doses yet today."` when only future doses exist today, ticks `now` every 30 seconds (cleaned up on unmount), and refreshes `now` when a member detail sheet opens.
+- `src/test/member-dose-boundary.test.ts` — Created 4 unit tests covering `10:59 PM`, `11:00 PM`, `11:01 PM`, and `taken` at `10:14 PM`.
+- `HomeTab.tsx` and `supabase/migrations/*.sql` — **Unchanged.**
+- `PROGRESS.md` — Prepended this dated entry at the top.
+
+### 4. Commands & SQL Run
+- No SQL changes.
+- `npx.cmd tsc --noEmit`: exit 0.
+- `npm.cmd test`: 3 passed (28/28 tests).
+- `npm.cmd run build`: exit 0.
+
+### 5. Still Open / Delegated to Team
+- Refresh `http://localhost:8080/` and verify another member's detail sheet shows future doses only in **Next 3 Upcoming Doses**, moves them to **Today's Status** as `Pending` 1 minute after scheduled time, and moves them immediately when marked `Taken`/`Skipped`.
+
+## 2026-12-30 — Completed Switchover to Mumbai (`MediTrack - asiaDB`)
+
+### 1. Date & Task
+- **Date:** 2026-12-30
+- **Task:** Completed manual switchover from Ireland (`knxgyrqnaeogthfbfotx`, `eu-west-1`) to **`MediTrack - asiaDB`** (`vqpmxrixtupfvyhntzag`, `ap-south-1` / Mumbai), verified zero leftover Ireland refs or hardcoded keys in `src/`, and updated `AGENTS.md`. No app code or migration files were modified.
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Repo scan for `knxgyrqnaeogthfbfotx`, `eu-west-1`, `Ireland`, `supabase.co`, `sb_publishable_`, `sb_secret_` | Pass | Zero matches in `src/` or `supabase/migrations/`. Only historical notes in `PROGRESS.md` and rule text in `AGENTS.md`. |
+| `.env.example` & `.gitignore` | Pass | `.env.example` still has empty placeholders; `.gitignore` still ignores `.env`, `.env.local`, `.env.production`, and `supabase/functions/.env`. |
+| Dev server & Auth switchover | Pass | `.env.local` updated to `MediTrack - asiaDB`, dev server restarted on `http://localhost:8080/`, Auth URL Configuration & email test checked, and login verified working. |
+
+### 3. Changes Made
+- `AGENTS.md` — **Before:** Referenced `MediTrack` generically. **After:** Explicitly designates **`MediTrack - asiaDB`** (`vqpmxrixtupfvyhntzag`, `ap-south-1` / Mumbai) as the active Supabase project and warns never to target the old Ireland project (`knxgyrqnaeogthfbfotx`, `eu-west-1`).
+- `PROGRESS.md` — Prepended this dated entry at the top.
+- `src/` and `supabase/migrations/` — **Unchanged.**
+
+### 4. Commands & SQL Run
+- PowerShell `Select-String` repo scan (excluding `node_modules`, `.git`, `dist`, `.output`, `.nitro`, `.tanstack`, `.wrangler`, and `.env.local`).
+- No SQL run; rebuild skipped since no code files changed.
+
+### 5. Still Open / Delegated to Team
+- Keep using `MediTrack - asiaDB` (`vqpmxrixtupfvyhntzag`, `ap-south-1`) for all future migrations, MCP checks, and deployment env vars.
+- Old Ireland `MediTrack` project (`knxgyrqnaeogthfbfotx`) can be paused or archived once you no longer need it for reference.
+
+## 2026-12-30 — Initialized Mumbai Supabase Project (`MediTrack - asiaDB`)
+
+### 1. Date & Task
+- **Date:** 2026-12-30
+- **Task:** Ran `001_medman_init.sql`, `002_leave_delete_household.sql`, and `003_medman_sync_and_realtime.sql` in order on the new Mumbai (`ap-south-1`) Supabase project `MediTrack - asiaDB` (`vqpmxrixtupfvyhntzag`), leaving the old Ireland project and migration files untouched, then verified tables, RPCs, Realtime, and Advisors.
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Migration Order (`001` → `002` → `003`) | Pass | All 3 executed cleanly on `MediTrack - asiaDB` (`ap-south-1`, Postgres 17.12). Files unmodified; old Ireland project untouched. |
+| 5 Tables & RLS Enabled | Pass | `profiles`, `households`, `household_members`, `medicines`, `dose_logs` all exist with `rls_enabled = true` and 4 policies each. |
+| 4 RPCs & Least-Privilege Grants | Pass | `create_household`, `join_household_by_code`, `delete_household`, `leave_household` all exist (`SECURITY DEFINER`, `search_path=""`, `anon=false`, `public=false`, `authenticated=true`). `is_household_member`, `handle_new_user`, and `set_medicines_updated_at` also verified. |
+| `supabase_realtime` Publication | Pass | All 4 tables (`dose_logs`, `household_members`, `households`, `medicines`) are present. |
+| Security Advisor | Warning | 0 red/critical errors. 1 expected warning: `authenticated_security_definer_function_executable` (5 intentional hardened RPC/RLS-helper functions). |
+| Performance Advisor | Pass (Info) | 0 errors, 0 warnings, 0 unindexed foreign keys. Only 9 `INFO` unused-index notices (expected on a brand-new empty DB). |
+
+### 3. Changes Made
+- Live Supabase database **`MediTrack - asiaDB`** (`ap-south-1` / Mumbai) — **Before:** Fresh empty project. **After:** Full Stage 1 + Stage 2 schema, RLS policies, triggers, 4 family RPCs, covering indexes, and 4-table `supabase_realtime` publication live.
+- Old Ireland `MediTrack` project and `supabase/migrations/*.sql` files — **Unchanged.**
+- `PROGRESS.md` — Prepended this dated entry at the top.
+
+### 4. Commands & SQL Run
+- Executed unmodified SQL via Supabase MCP `execute_sql` on `vqpmxrixtupfvyhntzag` in exact order:
+  1. `supabase/migrations/001_medman_init.sql`
+  2. `supabase/migrations/002_leave_delete_household.sql`
+  3. `supabase/migrations/003_medman_sync_and_realtime.sql`
+- Verified tables, functions/grants, `supabase_realtime` publication, and ran `get_advisors` (`security` and `performance`).
+
+### 5. Still Open / Delegated to Team
+- Point `.env.local` (and any hosting/deployment env vars) to `MediTrack - asiaDB`'s `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...` only), then restart the dev server (`npm.cmd run dev`) so the app connects to Mumbai instead of Ireland.
+- Create/sign into fresh test accounts on `MediTrack - asiaDB` (or backfill `public.profiles` if any auth users already existed before running `001`).
+
 ## 2026-12-27 — Dose History UI Layout Polish
 
 ### 1. Date & Task

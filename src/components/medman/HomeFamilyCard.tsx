@@ -1,11 +1,16 @@
 import { Check, ChevronDown, ChevronRight, Clock, Users } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth-context";
-import { formatQty, formatTime, historyDays, todayKey, todaysDoses } from "@/lib/medman/calc";
+import { formatQty, formatTime, historyDays, todaysDoses } from "@/lib/medman/calc";
 import type { HouseholdMemberRow } from "@/lib/medman/family";
 import { useMedStore } from "@/lib/medman/store";
-import { memberStatusSummary, memberUpcomingDoses, type MemberSyncSnapshot } from "@/lib/medman/sync";
+import {
+  memberStatusSummary,
+  memberTodayStatusDoses,
+  memberUpcomingDoses,
+  type MemberSyncSnapshot,
+} from "@/lib/medman/sync";
 import { cn } from "@/lib/utils";
 import { DoseLogRow } from "./DoseLogRow";
 import { PillBadge } from "./Pill";
@@ -23,23 +28,29 @@ function MemberMiniCard({
   member,
   householdName,
   snapshot,
+  now,
+  onRefreshNow,
 }: {
   member: HouseholdMemberRow;
   householdName: string;
   snapshot: MemberSyncSnapshot | undefined;
+  now: Date;
+  onRefreshNow: () => void;
 }) {
   const label = member.display_name?.trim() || "Family Member";
-  const now = new Date();
   const status = memberStatusSummary(snapshot, now);
 
-  const todayStr = todayKey(now);
-  const todayScheduled = snapshot ? todaysDoses(snapshot.medicines) : [];
-  const todayLog = snapshot?.data.doseLog[todayStr] ?? {};
+  const hasScheduledToday = snapshot ? todaysDoses(snapshot.medicines).length > 0 : false;
+  const todayStatusItems = memberTodayStatusDoses(snapshot, now);
   const upcoming = memberUpcomingDoses(snapshot, now);
   const yesterday = snapshot ? historyDays(snapshot.data, now)[0] : undefined;
 
   return (
-    <Dialog>
+    <Dialog
+      onOpenChange={(isOpen) => {
+        if (isOpen) onRefreshNow();
+      }}
+    >
       <DialogTrigger asChild>
         <button
           type="button"
@@ -71,18 +82,17 @@ function MemberMiniCard({
         </DialogHeader>
         <div className="space-y-3">
           <Section title="Today's Status">
-            {todayScheduled.length > 0 ? (
+            {todayStatusItems.length > 0 ? (
               <ul className="mt-1 divide-y">
-                {todayScheduled.map((d) => {
-                  const logged = todayLog[d.key];
-                  if (logged) {
+                {todayStatusItems.map((d) => {
+                  if (d.status !== "pending") {
                     return (
                       <DoseLogRow
                         key={d.key}
-                        name={d.medicine.name}
-                        strength={d.medicine.strength}
+                        name={d.name}
+                        strength={d.strength}
                         time={formatTime(d.time)}
-                        status={logged}
+                        status={d.status}
                       />
                     );
                   }
@@ -93,8 +103,8 @@ function MemberMiniCard({
                     >
                       <span className="min-w-0">
                         <span className="block text-base leading-tight font-bold">
-                          {d.medicine.name}{" "}
-                          <span className="font-normal text-muted-foreground">{d.medicine.strength}</span>
+                          {d.name}{" "}
+                          <span className="font-normal text-muted-foreground">{d.strength}</span>
                         </span>
                         <span className="mt-0.5 block text-sm text-muted-foreground">{formatTime(d.time)}</span>
                       </span>
@@ -106,7 +116,11 @@ function MemberMiniCard({
                 })}
               </ul>
             ) : (
-              <p className="py-2 text-sm text-muted-foreground">No doses scheduled today.</p>
+              <p className="py-2 text-sm text-muted-foreground">
+                {hasScheduledToday
+                  ? "No completed or overdue doses yet today."
+                  : "No doses scheduled today."}
+              </p>
             )}
           </Section>
 
@@ -170,6 +184,15 @@ export function HomeFamilyCard({ onOpenFamily }: { onOpenFamily: () => void }) {
   const { user } = useAuth();
   const { isCloud, syncLoading, households, memberSnapshots } = useMedStore();
   const [open, setOpen] = useState(true);
+  const [nowTick, setNowTick] = useState(() => new Date());
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const timer = window.setInterval(() => {
+      setNowTick(new Date());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   if (!user || !isCloud) return null;
   if (syncLoading && households.length === 0) return null;
@@ -243,6 +266,8 @@ export function HomeFamilyCard({ onOpenFamily }: { onOpenFamily: () => void }) {
                 member={member}
                 householdName={householdName}
                 snapshot={memberSnapshots[member.user_id]}
+                now={nowTick}
+                onRefreshNow={() => setNowTick(new Date())}
               />
             </li>
           ))}
