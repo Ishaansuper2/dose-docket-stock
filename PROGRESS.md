@@ -1,5 +1,33 @@
 # MedMan Progress Log
 
+## 2027-01-01 — UI Copy Update: "Ongoing (Daily)" → "Chronic / Daily"
+
+### 1. Date & Task
+- **Date:** 2027-01-01
+- **Task:** Changed user-facing `"Ongoing (Daily)"` and `"Ongoing"` labels to `"Chronic / Daily"` based on first-time tester feedback (all internal `ongoing` fields/columns left untouched).
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Search & Update Visible Labels | Pass | Updated 2 visible strings (`MedicineFormDialog.tsx:355` and `calc.ts:61`); no other user-facing `Ongoing` strings found. |
+| Internal `ongoing` Field Preservation | Pass | Left `ongoing` untouched across `types.ts`, `calc.ts`, `sync.ts`, `sample-data.ts`, `MedicineFormDialog.tsx`, tests, and Supabase SQL. |
+| Typecheck / Tests / Build | Pass | `tsc --noEmit` (`0`), `npm.cmd test` (**28/28 passed**), `npm.cmd run build` (`0`). |
+
+### 3. Changes Made
+- `src/components/medman/MedicineFormDialog.tsx:355` — **Before:** `Ongoing (Daily)`. **After:** `Chronic / Daily`.
+- `src/lib/medman/calc.ts:61` — **Before:** `courseLabel()` returned `"Ongoing"` (shown on `ScheduleTab.tsx` routine cards). **After:** returns `"Chronic / Daily"`.
+- `PROGRESS.md` — Prepended this dated entry.
+
+### 4. Commands & SQL Run
+- PowerShell `Select-String` scan for `Ongoing` across `src/`.
+- `npx.cmd tsc --noEmit`: exit 0.
+- `npm.cmd test`: 3 passed (28/28 tests).
+- `npm.cmd run build`: exit 0.
+- No SQL changes.
+
+### 5. Still Open / Delegated to Team
+- Commit and push alongside the earlier pre-presentation cleanups so Vercel (`https://meditrack-sable.vercel.app`) updates live.
+
 ## 2027-01-01 — Pre-Presentation Cleanup (3 Items from `QA_REPORT.md`)
 
 ### 1. Date & Task

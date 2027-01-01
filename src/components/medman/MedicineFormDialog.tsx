@@ -352,7 +352,7 @@ function MedicineForm({
             <p className={cn(LABEL, "leading-none font-medium")}>Course Duration</p>
             <div className="flex min-h-12 items-center justify-between gap-3 rounded-lg border bg-card px-3">
               <Label htmlFor="med-ongoing" className={LABEL}>
-                Ongoing (Daily)
+                Chronic / Daily
               </Label>
               <Switch id="med-ongoing" checked={ongoing} onCheckedChange={setOngoing} />
             </div>

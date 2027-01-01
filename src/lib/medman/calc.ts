@@ -58,7 +58,7 @@ export function formatQty(qty: number, unit: string): string {
 export function courseLabel(course: Course): string {
   switch (course.kind) {
     case "ongoing":
-      return "Ongoing";
+      return "Chronic / Daily";
     case "asNeeded":
       return "As Needed";
     case "fixed":
