@@ -105,7 +105,7 @@ function MedicineForm({
   const [tried, setTried] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const firstYear = Math.min(thisYear, Number(year) || thisYear);
+  const firstYear = Math.min(thisYear - 2, Number(year) || thisYear - 2);
   const years = Array.from({ length: thisYear + 10 - firstYear + 1 }, (_, i) => String(firstYear + i));
 
   const { name, strength } = splitNameStrength(nameText);

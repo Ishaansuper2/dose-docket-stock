@@ -1,5 +1,63 @@
 # MedMan Progress Log
 
+## 2027-01-01 — Pre-Presentation Cleanup (3 Items from `QA_REPORT.md`)
+
+### 1. Date & Task
+- **Date:** 2027-01-01
+- **Task:** Completed the 3 targeted pre-presentation cleanups from `QA_REPORT.md`: enabled past expiry years (`thisYear - 2`), deleted unused `public/favicon.ico`, and removed the 1 leftover `QA-TestMed` snapshot row from `MediTrack - asiaDB`.
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Past Expiry Year Dropdown (`MedicineFormDialog.tsx`) | Pass | `firstYear` now starts at `thisYear - 2` (`2025–2037` in `2027`), allowing `Dec 2026` selection. Expiry badge logic & tests untouched. |
+| Remove `public/favicon.ico` | Pass | Deleted `public/favicon.ico`; left `public/favicon.svg`, `public/robots.txt`, and `src/lib/lovable-error-reporting.ts` untouched. |
+| Cleanup `QA-TestMed` Row (`MediTrack - asiaDB`) | Pass | Deleted 1 row (`id: 569600bb-691d-424c-b6da-36a5f5fb039a`); follow-up `SELECT` confirmed **0** `QA-TestMed` rows remain in `public.dose_logs`. |
+| Typecheck / Tests / Build | Pass | `tsc --noEmit` (`0`), `npm.cmd test` (**28/28 passed**), `npm.cmd run build` (`0`). |
+
+### 3. Changes Made
+- `src/components/medman/MedicineFormDialog.tsx` — **Before:** `firstYear` started at `thisYear` (`2027–2037`). **After:** `firstYear` starts at `thisYear - 2` (`2025–2037`).
+- `public/favicon.ico` — **Deleted** (unused legacy icon; `public/favicon.svg` remains active).
+- Live `MediTrack - asiaDB` (`public.dose_logs`) — Deleted the single leftover `QA-TestMed` snapshot row.
+- `PROGRESS.md` — Prepended this dated entry.
+
+### 4. Commands & SQL Run
+- Ran cleanup `DELETE` on `MediTrack - asiaDB` (`vqpmxrixtupfvyhntzag`) via Supabase MCP (`deleted_count = 1`), then confirmed `select count(*) from public.dose_logs where medicine_name = 'QA-TestMed';` → `0`.
+- `npx.cmd tsc --noEmit`: exit 0.
+- `npm.cmd test`: 3 passed (28/28 tests).
+- `npm.cmd run build`: exit 0.
+
+### 5. Still Open / Delegated to Team
+- Commit and push (`MedicineFormDialog.tsx`, deleted `public/favicon.ico`, `QA_REPORT.md`, `PROGRESS.md`) so Vercel (`https://meditrack-sable.vercel.app`) redeploys with both P2 fixes.
+
+## 2027-01-01 — Full Read-Only QA Audit (`QA_REPORT.md`)
+
+### 1. Date & Task
+- **Date:** 2027-01-01
+- **Task:** Completed a full read-only QA audit across code/tests/build, live Vercel Demo Mode (`390×844` + desktop), live signed-in Account A persistence & Family member sheet, and read-only Supabase (`MediTrack - asiaDB`). Saved structured report to `QA_REPORT.md`.
+
+### 2. QA Pass / Fail Table
+| Check | Status | Notes |
+| --- | --- | --- |
+| Full QA Scorecard (48 checks) | Pass | **41 Pass · 2 Fail (P2) · 5 Needs Human Check · 0 Blocked**. Zero P0/P1 bugs. Full table in `QA_REPORT.md`. |
+| Code, Tests, Build & Git Hygiene | Pass | `tsc --noEmit` exit `0`, `npm.cmd test` **28/28 passed**, `npm.cmd run build` exit `0`, `main` clean/pushed (`e9fc4dc`), `.env.local` untracked, 0 secrets/legacy refs in `src/`. |
+| Live Vercel Demo Mode & Signed-In QA | Pass | 0 console errors, 0 failed HTTP requests. Verified Take/Skip/Undo, decimal `0.5`, zero-stock lock, duplicate merge on Add/Edit, Home Cabinet, 3-day Dose History snapshot, and live future `PM` dose minute-boundary (`Saridon 11:58 PM` in Upcoming only). |
+| Read-Only Supabase (`MediTrack - asiaDB`) | Pass | 5 tables (RLS + 4 policies each), 4 hardened RPCs, 4 `supabase_realtime` tables active, 0 red Security errors, 0 Performance warnings/unindexed FKs. |
+| P2 Findings | Warning | (1) `Expiry year` dropdown starts at `2027` so `Dec 2026` can't be picked in UI; (2) leftover `public/favicon.ico` (20,373 bytes) still on disk. |
+
+### 3. Changes Made
+- `QA_REPORT.md` — Created full structured QA audit report with scorecard, 48-row feature table, P0/P1/P2 list, and leftover test-row cleanup SQL.
+- `PROGRESS.md` — Prepended this brief reference entry.
+- `src/`, `supabase/migrations/`, `public/`, and `.env.local` — **Unchanged.**
+
+### 4. Commands & SQL Run
+- `npx.cmd tsc --noEmit` (exit `0`), `npm.cmd test` (28/28 passed), `npm.cmd run build` (exit `0`).
+- Read-only `git status` / `git log` / `Select-String` scans and read-only Supabase MCP queries + Advisors on `vqpmxrixtupfvyhntzag`.
+- Optional cleanup SQL for the 1 leftover `QA-TestMed` deleted-medicine snapshot row in `public.dose_logs` is listed in `QA_REPORT.md`.
+
+### 5. Still Open / Delegated to Team
+- 5 items marked `Needs Human Check` in `QA_REPORT.md`: brand-new empty account start, Account A vs. B switch isolation, live Family Create/Join/Leave/Delete mutations, 2-tab live Realtime sync, and optional Leaked Password Protection Auth toggle.
+- Optional P2 fixes: allow past years in `MedicineFormDialog.tsx` expiry dropdown, and delete unused `public/favicon.ico`.
+
 ## 2026-12-31 — Live Vercel Launch & Auth URL Configuration
 
 ### 1. Date & Task
